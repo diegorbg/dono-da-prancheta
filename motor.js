@@ -256,18 +256,27 @@ function ampliaEstadio() {
   lanca('Obra: mais ' + lugaresObra.toLocaleString('pt-BR') + ' lugares', -custoObra); c.cap += lugaresObra; return true;
 }
 
-function viraTemporada() {
-  const cl = classificacao(), pos = posicao(S.meu);
+// Título, premiação e confiança: sempre do clube que o usuário comandou no campeonato
+function fechaCampanha() {
+  const pos = posicao(S.meu);
   if (pos === 1) S.titulos.push(S.ano);
   lanca('Premiação: ' + pos + 'º lugar', (21 - pos) * 1.5);
-  Object.values(S.jog).forEach(j => { j.f = limita(j.f + sorteia([-2, -1, -1, 0, 0, 0, 1, 1]), 60, 90); });
   S.conf = limita(S.conf + (S.meta - pos) * 2, 35, 85);
+  S.campanhaFechada = true;
+}
+
+function viraTemporada() {
+  const cl = classificacao();
+  if (!S.campanhaFechada) fechaCampanha(); // quem trocou de clube depois da última rodada já fechou em assume()
+  S.campanhaFechada = false;
+  Object.values(S.jog).forEach(j => { j.f = limita(j.f + sorteia([-2, -1, -1, 0, 0, 0, 1, 1]), 60, 90); });
   S.ano++; iniciaTemporada();
   return cl;
 }
 const vagasDeEmprego = () => Object.keys(S.clubes).filter(c => c !== S.meu).sort((a, b) => forca(a) - forca(b)).slice(0, 8).sort(() => Math.random() - .5).slice(0, 3);
 function assume(id) {
   const fim = S.rodada >= RODADAS;
+  if (fim) fechaCampanha(); // antes de trocar S.meu, para valer o clube antigo
   S.meu = id; S.conf = 50; S.fim = fim ? 'temporada' : null; S.propostas = []; S.recusas = {}; S.extrato = [];
   S.meta = limita([...Object.keys(S.clubes)].sort((a, b) => forca(b) - forca(a)).indexOf(id) + 3, 1, 16);
   S.titulares = escalaAuto(id, S.formacao);

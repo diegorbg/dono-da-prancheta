@@ -1,0 +1,35 @@
+# Dono da Prancheta
+
+Jogo web original de técnico de futebol, em HTML, CSS e JavaScript puro, sem frameworks nem build. É um projeto de estudo e portfólio.
+
+`DOCUMENTACAO.md` descreve o objetivo final, não o estado atual.
+
+## Teste
+
+```bash
+node teste.js
+```
+
+Rode depois de qualquer mudança em `motor.js` ou `elencos.js`. O teste não cobre a tela: mudanças em `tela.js` ou `index.html` precisam ser conferidas no navegador.
+
+## Arquivos
+
+- `elencos.js`: dados de clubes e jogadores
+- `motor.js`: regras, sem nada de tela (também roda no Node)
+- `tela.js`: interface e cliques, sem regras do jogo
+- `index.html`: estrutura e estilos; carrega os scripts na ordem elencos, motor, tela
+- `teste.js`: simula temporadas no terminal
+
+## Como trabalhar com o Diego
+
+- Ele estuda Engenharia de Software e precisa entender o código. Explique antes de alterar.
+- Vá em passos pequenos, uma mudança por vez.
+- Deixe as partes principais das regras para ele escrever: explique, indique o lugar e revise depois.
+- Encontrou um problema fora do pedido? Aponte, sem corrigir por conta própria.
+
+## Regras do projeto
+
+- Nome, telas, textos e visual são próprios. Não copie nenhum outro jogo.
+- Clubes e jogadores são reais, mas sem escudos oficiais: use camisas nas cores dos clubes.
+- Código, textos e commits em português.
+- O jogo salvo fica no localStorage. Se mudar o formato de `S`, trate os jogos salvos antigos (`S.v` guarda a versão).

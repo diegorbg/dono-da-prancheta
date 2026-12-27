@@ -27,6 +27,7 @@ function capa() {
 }
 
 function desenha() {
+  if (S.fim && aba === 'time') aba = 'tabela'; // sem próximo jogo, a tela Time não tem o que mostrar
   $('capa').hidden = true; $('jogo').hidden = false;
   const c = S.clubes[S.meu];
   $('quem').innerHTML = camisa(c) + `<div><div class="nome">${esc(c.n)}</div>Série A ${+S.ano}</div>`;
@@ -100,7 +101,7 @@ function negocia(id, msg = '') {
 // ---------- Rodada ao vivo ----------
 function comeca() {
   const ps = S.jogos[S.rodada].map(novaPartida), P = ps.find(p => p.a.clube === S.meu || p.b.clube === S.meu);
-  L = { ps, P, eu:P.a.clube === S.meu ? P.a : P.b, vel:180, pausa:false, timer:0, vaga:null, fim:false, resumo:null };
+  L = { ps, P, eu:P.a.clube === S.meu ? P.a : P.b, vel:180, pausa:false, timer:0, vaga:null, abertas:[], fim:false, resumo:null }; // abertas: vagas de quem saiu machucado e ainda não foi substituído
   $('vivo').hidden = false; $('vivo').scrollTop = 0; document.body.style.overflow = 'hidden';
   for (const [el, l] of [['ca', P.a], ['cb', P.b]]) $(el).innerHTML = camisa(S.clubes[l.clube]) + esc(S.clubes[l.clube].n);
   $('lances').innerHTML = '<p>Bola rolando em ' + esc(S.clubes[P.a.clube].est) + '.</p>';
@@ -122,7 +123,10 @@ function passo() {
     if (!e) return;
     if (p === L.P) {
       narra(`${e.min}' ${S.clubes[e.l.clube].n}: ${frases[e.t](S.jog[e.id].n)}`, e.t === 'gol' ? 'gol' : '');
-      if (e.l === L.eu && e.t === 'lesao' && L.eu.trocas < MAX_TROCAS) { para = true; L.vaga = e.vaga; }
+      if (e.l === L.eu && e.t === 'lesao') {
+        L.abertas.push(e.vaga);
+        if (L.eu.trocas < MAX_TROCAS) { para = true; L.vaga = e.vaga; }
+      }
     } else if (e.t === 'gol') {
       const d = $('jg' + i); d.querySelector('b').textContent = `${p.a.g} x ${p.b.g}`; d.classList.remove('gol'); void d.offsetWidth; d.classList.add('gol');
     }
@@ -145,7 +149,7 @@ function vivo() {
     m.innerHTML = `<h3>${{ V:'Vitória!', E:'Empate', D:'Derrota' }[r.r]}</h3><p style="margin:8px 0">Você está em ${posicao(S.meu)}º lugar. ${r.publico ? r.publico.toLocaleString('pt-BR') + ' pagantes no estádio.' : ''}</p>${r.itens.map(t => `<div class="lin">${esc(t)}</div>`).join('')}`;
   } else if (L.pausa) {
     const l = L.eu, pode = l.trocas < MAX_TROCAS;
-    const linhas = l.onze.map((id, i) => { const j = S.jog[id]; return j ? `<button data-a="sub" data-v="${i}" class="${L.vaga === i ? 'on' : ''}" ${pode ? '' : 'disabled'}>${l.vagas[i]} ${esc(j.n)} ${Math.round(rendeNaVaga(j, l.vagas[i]))}</button>` : L.vaga === i && vagasAbertas(l) > 0 ? `<button class="on">${l.vagas[i]} vaga aberta</button>` : ''; }).join('');
+    const linhas = l.onze.map((id, i) => { const j = S.jog[id]; return j ? `<button data-a="sub" data-v="${i}" class="${L.vaga === i ? 'on' : ''}" ${pode ? '' : 'disabled'}>${l.vagas[i]} ${esc(j.n)} ${Math.round(rendeNaVaga(j, l.vagas[i]))}</button>` : pode && L.abertas.includes(i) ? `<button data-a="sub" data-v="${i}">${l.vagas[i]} vaga aberta</button>` : ''; }).join('');
     m.innerHTML = `<h3>Mexer no time</h3><div class="row" style="margin:10px 0">${botoes('estiloV', Object.fromEntries(Object.entries(ESTILOS).map(([a, b]) => [a, b[0]])), l.estilo)}</div><p class="mut">${!pode ? 'Você já fez as 5 trocas.' : L.vaga === null ? `Trocas: ${l.trocas} de ${MAX_TROCAS}. Escolha quem sai.` : 'Quem entra?'}</p><div class="row" style="margin-top:8px">${L.vaga === null || !pode ? linhas : banco(l).sort((a, b) => rendeNaVaga(b, l.vagas[L.vaga]) - rendeNaVaga(a, l.vagas[L.vaga])).slice(0, 12).map(j => `<button data-a="entra" data-v="${+j.id}">${j.pos} ${esc(j.n)} ${Math.round(rendeNaVaga(j, l.vagas[L.vaga]))}</button>`).join('') + '<button data-a="sub" data-v="">Voltar</button>'}</div>`;
   }
 }
@@ -178,7 +182,7 @@ const acoes = {
   vel(v) { L.vel = +v; vivo(); relogio(); },
   estiloV(v) { L.eu.estilo = v; vivo(); },
   sub(v) { L.vaga = v === '' ? null : +v; vivo(); },
-  entra(v) { const sai = L.eu.onze[L.vaga], ent = S.jog[v]; if (troca(L.eu, L.vaga, +v)) narra(`${L.P.min}' Troca: entra ${ent.n}${sai ? ', sai ' + S.jog[sai].n : ''}.`); L.vaga = null; vivo(); },
+  entra(v) { const sai = L.eu.onze[L.vaga], ent = S.jog[v]; if (troca(L.eu, L.vaga, +v)) { L.abertas = L.abertas.filter(i => i !== L.vaga); narra(`${L.P.min}' Troca: entra ${ent.n}${sai ? ', sai ' + S.jog[sai].n : ''}.`); } L.vaga = null; vivo(); },
   sai() { $('vivo').hidden = true; document.body.style.overflow = ''; L = null; aba = S.fim ? 'tabela' : 'time'; desenha(); scrollTo(0, 0); fimDeFase(); },
   negocia(v) { negocia(+v); },
   oferece(v) { const r = oferta(+v, +$('lance').value); if (r.ok) { $('dlg').close(); aviso = r.txt; } else negocia(+v, r.txt); desenha(); },
