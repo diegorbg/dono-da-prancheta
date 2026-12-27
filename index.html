@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dono da Prancheta</title>
+<meta name="claude:search" content="Jogo de técnico de futebol em português com os 20 clubes da Série A de 2027. A pessoa escolhe um clube, escala o time, define a tática, acompanha a rodada ao vivo, negocia jogadores e cuida do caixa e do estádio. Visual de muro de estádio pintado, azul e amarelo. Também chamado de manager de futebol ou simulador de técnico.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bowlby+One&family=Rubik:wght@400;500;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0b1030);--ink:light-dark(#10163a,#f1f3ff);--soft:light-dark(#e9edff,#182054);--line:light-dark(#c3cbf0,#33407f);--mut:light-dark(#505a86,#a9b3e0);--azul:#1a35c9;--am:#ffd400;--ruim:light-dark(#c3112d,#ff7f90);--bom:light-dark(#0a7a3c,#63dd96);--link:light-dark(#1a35c9,#aebbff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Rubik,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:'Bowlby One',Impact,sans-serif;font-weight:400;line-height:1.08;margin:0}h2{font-size:25px}h3{font-size:17px}p{margin:0}
+button,input,select{font:inherit;color:inherit;min-height:44px;border-radius:8px;border:2px solid var(--line);background:var(--bg);padding:6px 14px}
+button{cursor:pointer;font-weight:700}button:disabled{opacity:.45;cursor:default}
+button.go{background:var(--am);border-color:var(--am);color:#10163a}button.on{background:var(--azul);border-color:var(--azul);color:#fff}
+:focus-visible{outline:3px solid var(--am);outline-offset:2px;box-shadow:0 0 0 2px #10163a}
+.w{max-width:1160px;margin:auto;padding:0 16px}.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.sp{justify-content:space-between}.mut{color:var(--mut);font-size:14px}.bom{color:var(--bom)}.ruim{color:var(--ruim)}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}td,th{padding:7px 5px;border-bottom:1px solid var(--line);text-align:right}th{font-size:13px;color:var(--mut);font-weight:500}td.l,th.l{text-align:left}
+.cam{width:34px;height:34px;flex:none;display:block}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+
+<style>
+#capa{background:var(--azul);color:#fff;min-height:100vh;padding-bottom:40px}
+#capa .topo{position:relative;overflow:hidden;padding:36px 0 26px;border-bottom:10px solid var(--am)}
+#capa h1{font-size:clamp(34px,7vw,52px);max-width:9em}#capa .topo p{max-width:31em;margin-top:12px}
+#capa svg.arte{position:absolute;right:0;bottom:0;height:100%;width:46%}
+@media(max-width:640px){#capa svg.arte{opacity:.28;width:70%}}
+#clubes{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px;margin-top:16px}
+#clubes button{display:flex;gap:12px;align-items:center;text-align:left;background:#fff;color:#10163a;border:0;padding:12px}
+#clubes button:hover{background:var(--am)}#clubes .cam{width:46px;height:46px}#clubes small{display:block;font-weight:400;color:#3f4870}
+#capa h2{margin-top:26px}
+</style>
+<main id="capa" hidden>
+ <div class="topo"><svg class="arte" viewBox="0 0 400 260" preserveAspectRatio="xMaxYMax slice" aria-hidden="true">
+  <path d="M0 260V170Q200 120 400 150V260z" fill="#12268f"/><path d="M0 260V205Q200 165 400 190V260z" fill="#1f9b4d"/><path d="M90 260 160 180 230 174 190 260z" fill="#26ad58"/><path d="M300 260 300 178 370 184 400 260z" fill="#26ad58"/>
+  <path d="M150 196V96H352V198" fill="none" stroke="#fff" stroke-width="8"/><path d="M170 100V186M195 100V184M220 100V184M245 100V184M270 100V184M295 100V186M320 100V188M154 120H348M154 142H348M154 164H348" stroke="#fff" stroke-opacity=".4" stroke-width="2"/>
+  <ellipse cx="112" cy="238" rx="40" ry="8" fill="#0d5c2b"/><circle cx="108" cy="204" r="33" fill="#fff"/><path d="M108 188l15 11-6 18H99l-6-18zM80 187l8-9M136 187l-8-9M89 231l8-9M127 231l-8-9" fill="#10163a" stroke="#10163a" stroke-width="4"/><path d="M137 189a33 33 0 0 1-51 40 40 40 0 0 0 51-40z" fill="#c3cbf0"/></svg>
+  <div class="w"><h1>Dono da Prancheta</h1><p>Você escala, contrata, paga as contas e aguenta a torcida. São 38 rodadas da Série A de 2027.</p><p style="margin-top:16px"><button class="go" id="continuar" hidden>Continuar meu jogo</button></p></div></div>
+ <div class="w"><h2>Qual clube você assume?</h2><div id="clubes"></div>
+ <p style="margin-top:18px;font-size:14px">Jogo independente, sem ligação com clubes, atletas ou ligas. Elencos de 2026 pesquisados na Wikipédia; forças, valores e finanças são estimativas do jogo.</p></div>
+</main>
+
+<style>
+#top{background:var(--azul);color:#fff;border-bottom:8px solid var(--am);padding:12px 0}
+#top .nome{font:400 21px/1.1 'Bowlby One',Impact,sans-serif}#top dl{display:flex;gap:18px;margin:0;flex-wrap:wrap}#top dt{font-size:13px}#top dd{margin:0;font-weight:700}
+#conf{width:96px;height:10px;border-radius:5px;background:#0c1c7a;overflow:hidden;margin-top:7px}#conf i{display:block;height:100%;background:var(--am)}
+#abas{display:flex;gap:6px;overflow-x:auto;padding:12px 0}#abas button{flex:none}
+#tela{padding-bottom:50px}
+.time{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:22px;margin-top:14px}@media(max-width:820px){.time{grid-template-columns:minmax(0,1fr)}}
+.campo{position:relative;aspect-ratio:4/5;max-height:640px;width:100%;border-radius:10px;overflow:hidden;background:repeating-linear-gradient(#1f9b4d 0 10%,#24a855 10% 20%)}
+.campo svg.l{position:absolute;inset:0;width:100%;height:100%}
+.campo button{position:absolute;transform:translate(-50%,-50%);background:none;border:0;padding:2px;width:19%;color:#fff;font-size:13px;line-height:1.15;text-align:center;font-weight:500}
+.campo .cam{width:40px;height:40px;margin:auto}.campo b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:#0a3d1e;border-radius:4px;padding:1px 3px;font-weight:500}
+.campo .sel b{background:var(--am);color:#10163a}
+.lista tr.t td{background:var(--soft)}.lista tr.sel td{background:var(--am);color:#10163a}.lista tbody tr{cursor:pointer}.lista tbody td:first-child{font-size:13px}
+.lista button.n{all:unset;cursor:pointer;font-weight:500;overflow-wrap:anywhere}.lista button.n:focus-visible{outline:3px solid var(--azul)}
+.en{display:inline-block;width:44px;height:8px;background:var(--line);border-radius:4px;overflow:hidden}.en i{display:block;height:100%;background:var(--bom)}
+.aviso{background:var(--am);color:#10163a;padding:10px 14px;border-radius:8px;margin-top:12px;font-weight:500}
+.prox{background:var(--soft);border-radius:10px;padding:14px 16px}
+.duas{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:26px;margin-top:8px}
+.lin{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid var(--line)}
+.eu td{background:var(--am)!important;color:#10163a}.g4 td:first-child{box-shadow:inset 5px 0 var(--azul)}.z4 td:first-child{box-shadow:inset 5px 0 var(--ruim)}
+.vdE{display:inline-block;width:20px;height:20px;border-radius:4px;font-size:13px;line-height:20px;text-align:center;color:#fff;margin-left:2px}.V{background:#0a7a3c}.E{background:#59628c}.D{background:#c3112d}
+.num{font:400 30px/1.1 'Bowlby One',Impact,sans-serif}
+@media(max-width:600px){td,th{padding:7px 3px;font-size:14px}.so{display:none}}
+</style>
+<div id="jogo" hidden>
+ <header id="top"><div class="w row sp"><div class="row" id="quem"></div><dl id="nums"></dl></div></header>
+ <div class="w"><nav id="abas"></nav><main id="tela"></main></div>
+</div>
+
+<style>
+#vivo{position:fixed;inset:0;overflow:auto;background:#0b1030;color:#f1f3ff;z-index:5;--bg:#0b1030;--ink:#f1f3ff;--line:#33407f;--soft:#182054;--mut:#a9b3e0}
+#vivo .placar{background:var(--azul);border-bottom:8px solid var(--am);padding:16px 0;text-align:center}
+#vivo .pl{display:grid;grid-template-columns:1fr auto 1fr;gap:12px;align-items:center;font:400 clamp(15px,3.6vw,24px)/1.1 'Bowlby One',Impact,sans-serif}#vivo .pl .cam{margin:0 auto 6px;width:44px;height:44px}
+#vivo .pl strong{font-size:clamp(38px,9vw,64px);font-weight:400;white-space:nowrap}
+#ctl .on{border-color:#fff}
+#tempo{height:8px;background:#0c1c7a;margin-top:12px;border-radius:4px;overflow:hidden}#tempo i{display:block;height:100%;width:0;background:var(--am)}
+.ao{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:24px;padding:18px 16px 50px}
+.jg{display:grid;grid-template-columns:1fr 58px 1fr;gap:6px;padding:8px 0;border-bottom:1px solid var(--line);font-size:15px}.jg span:first-child{text-align:right}.jg b{text-align:center}
+@keyframes pisca{0%,60%{background:var(--am);color:#10163a}}.jg.gol{animation:pisca 1.6s}
+#lances{max-height:300px;overflow:auto}#lances p{padding:7px 0;border-bottom:1px solid var(--line);font-size:15px}#lances .gol{font-weight:700;color:var(--am)}
+dialog{border:0;border-radius:12px;padding:22px;max-width:min(94vw,500px);width:100%;background:var(--bg);color:var(--ink)}dialog::backdrop{background:#060a24cc}dialog h2{margin-bottom:10px}dialog p{margin-bottom:10px}dialog input,dialog textarea{width:100%}textarea{font:14px monospace;color:inherit;background:var(--bg);border:2px solid var(--line);border-radius:8px;padding:8px}
+</style>
+<div id="vivo" hidden>
+ <div class="placar"><div class="w"><div class="pl"><div id="ca"></div><strong id="pl"></strong><div id="cb"></div></div><div id="rel" style="margin-top:6px" aria-live="polite"></div><div id="tempo"><i></i></div>
+ <div class="row" style="justify-content:center;margin-top:12px" id="ctl"></div></div></div>
+ <div class="w ao"><section><h3>Lances do seu jogo</h3><div id="lances"></div></section><section id="mexe" hidden></section><section><h3>Rodada ao vivo</h3><div id="outros"></div></section></div>
+</div>
+<dialog id="dlg"></dialog>
+
+<script src="elencos.js"></script><script src="motor.js"></script><script src="tela.js"></script>
+</body></html>

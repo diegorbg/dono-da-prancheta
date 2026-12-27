@@ -1,0 +1,276 @@
+// MOTOR: as regras do jogo, sem nada de tela. Roda também no Node, para testes.
+const POS = ['GOL', 'DEF', 'MEI', 'ATA'];
+const FORMACOES = { '4-4-2':[4,4,2], '4-3-3':[4,3,3], '3-5-2':[3,5,2], '4-5-1':[4,5,1], '5-3-2':[5,3,2], '3-4-3':[3,4,3], '5-4-1':[5,4,1] };
+const ESTILOS = { def:['Defensivo', .78], eq:['Equilibrado', 1], ofe:['Ofensivo', 1.25] };
+const RODADAS = 38, MAX_TROCAS = 5, MIN_ELENCO = 18, MAX_ELENCO = 40;
+const rnd = (a, b) => a + Math.random() * (b - a);
+const sorteia = v => v[Math.floor(Math.random() * v.length)];
+const limita = (x, a, b) => Math.max(a, Math.min(b, x));
+const media = v => v.length ? v.reduce((s, x) => s + x, 0) / v.length : 0;
+
+const valor = j => Math.round(10 * Math.exp((j.f - 65) * .17)) / 10;      // em milhões
+const salario = j => .008 + valor(j) * .006;                               // por rodada, em milhões
+
+let S; // o jogo salvo inteiro mora aqui
+
+function novoJogo(clubes, meu) {
+  S = { v:1, ano:2027, rodada:0, meu, clubes:{}, jog:{}, conf:55, estilo:'eq', formacao:'4-3-3', titulares:[], titulos:[], propostas:[], recusas:{}, extrato:[], fim:null };
+  let id = 1;
+  for (const c of clubes) {
+    S.clubes[c.id] = { id:c.id, n:c.n, cid:c.cid, est:c.est, cap:c.cap, base:c.base, caixa:c.caixa, c:c.c, p:c.p, preco:60 };
+    for (const pos of POS) c[pos].split(',').forEach((txt, i) => {
+      const m = txt.trim().match(/^(.*?)(?:\s+(\d{2}))?$/);
+      S.jog[id] = { id, n:m[1], pos, f:m[2] ? +m[2] : c.base - 2 - i % 4, clube:c.id, en:100, am:0, susp:0, les:0, gols:0, jogos:0, venda:false };
+      id++;
+    });
+  }
+  iniciaTemporada();
+  return S;
+}
+
+function iniciaTemporada() {
+  const ids = Object.keys(S.clubes);
+  S.rodada = 0; S.fim = null; S.propostas = []; S.recusas = {};
+  S.tab = {}; ids.forEach(i => S.tab[i] = { p:0, j:0, v:0, e:0, d:0, gp:0, gc:0, u:[] });
+  S.jogos = montaTabela(ids); S.res = [];
+  Object.values(S.jog).forEach(j => Object.assign(j, { en:100, am:0, susp:0, les:0, gols:0, jogos:0 }));
+  S.tv = Object.fromEntries(ids.map(i => [i, elenco(i).reduce((s, j) => s + salario(j), 0) * .62]));
+  const ordem = [...ids].sort((a, b) => forca(b) - forca(a));
+  S.meta = limita(ordem.indexOf(S.meu) + 3, 1, 16);
+  S.titulares = escalaAuto(S.meu, S.formacao);
+}
+
+// Turno e returno pelo método do círculo
+function montaTabela(ids) {
+  const v = [...ids].sort(() => Math.random() - .5), n = v.length, turno = [];
+  for (let r = 0; r < n - 1; r++) {
+    const jogos = [];
+    for (let i = 0; i < n / 2; i++) {
+      const a = v[i], b = v[n - 1 - i];
+      jogos.push((i === 0 ? r % 2 : i % 2) ? [b, a] : [a, b]);
+    }
+    turno.push(jogos);
+    v.splice(1, 0, v.pop());
+  }
+  return [...turno, ...turno.map(j => j.map(([a, b]) => [b, a]))];
+}
+
+const elenco = c => Object.values(S.jog).filter(j => j.clube === c);
+const apto = j => !j.susp && !j.les;
+const rende = j => j.f * (.8 + .2 * j.en / 100);
+const forca = c => media(elenco(c).sort((a, b) => b.f - a.f).slice(0, 14).map(j => j.f));
+const vagas = f => ['GOL', ...FORMACOES[f].flatMap((n, i) => Array(n).fill(POS[i + 1]))];
+
+function escalaAuto(clube, formacao) {
+  const livres = elenco(clube).filter(apto).sort((a, b) => rende(b) - rende(a)), usados = new Set();
+  const onze = vagas(formacao).map(pos => {
+    const j = livres.find(x => x.pos === pos && !usados.has(x.id));
+    if (j) usados.add(j.id);
+    return j ? j.id : null;
+  });
+  return onze.map(id => {
+    if (id) return id;
+    const j = livres.find(x => !usados.has(x.id));
+    if (!j) return null;
+    usados.add(j.id); return j.id;
+  });
+}
+
+function problemasEscalacao() {
+  const js = S.titulares.map(i => S.jog[i]);
+  if (js.some(j => !j || j.clube !== S.meu)) return 'Tem vaga vazia no time.';
+  const fora = js.filter(j => !apto(j));
+  return fora.length ? fora.map(j => j.n).join(', ') + (fora.length > 1 ? ' não podem' : ' não pode') + ' jogar esta rodada.' : '';
+}
+
+const rendeNaVaga = (j, pos) => rende(j) - (j.pos === pos ? 0 : (j.pos === 'GOL' || pos === 'GOL') ? 35 : 7);
+
+function montaLado(clube) {
+  const eu = clube === S.meu;
+  const formacao = eu ? S.formacao : sorteia(['4-3-3', '4-4-2', '4-3-3', '3-5-2', '4-5-1']);
+  const onze = eu ? [...S.titulares] : escalaAuto(clube, formacao);
+  return { clube, formacao, estilo:eu ? S.estilo : 'eq', vagas:vagas(formacao), onze, jogou:new Set(onze), g:0, trocas:0, expulsos:[], machucados:[], amarelos:[] };
+}
+
+function setores(l) {
+  const s = { GOL:[], DEF:[], MEI:[], ATA:[] };
+  l.onze.forEach((id, i) => { if (id) s[l.vagas[i]].push(rendeNaVaga(S.jog[id], l.vagas[i])); });
+  const [d, m, a] = FORMACOES[l.formacao], falta = 11 - l.onze.filter(Boolean).length;
+  const med = p => s[p].length ? media(s[p]) : 45;
+  return {
+    ata: med('ATA') * .55 + med('MEI') * .45 + (a - 2) * 2 + (m - 4) * .8 - falta * 5,
+    def: med('DEF') * .5 + med('GOL') * .3 + med('MEI') * .2 + (d - 4) * 2 + (m - 4) * .8 - falta * 5
+  };
+}
+
+function novaPartida([a, b]) { return { a:montaLado(a), b:montaLado(b), min:0, lances:[] }; }
+
+// Joga um minuto e devolve o lance, se houver
+function minuto(P) {
+  P.min++;
+  const A = setores(P.a), B = setores(P.b);
+  const ritmo = ESTILOS[P.a.estilo][1] * ESTILOS[P.b.estilo][1];
+  const la = 1.38 * Math.exp((A.ata - B.def) / 17) * ritmo, lb = 1.08 * Math.exp((B.ata - A.def) / 17) * ritmo;
+  const r = Math.random(), emCampo = l => l.onze.filter(Boolean);
+  let e = null;
+  const ataque = l => {
+    const cand = l.onze.flatMap((id, i) => id ? Array({ GOL:0, DEF:1, MEI:3, ATA:7 }[l.vagas[i]]).fill(id) : []);
+    return sorteia(cand.length ? cand : emCampo(l));
+  };
+  const pa = la / 90, pb = lb / 90;
+  if (r < pa + pb) {
+    const l = r < pa ? P.a : P.b, id = ataque(l); l.g++;
+    e = { t:'gol', l, id };
+  } else if (r < pa + pb + .05) {
+    const l = Math.random() < la / (la + lb) ? P.a : P.b;
+    e = { t:'quase', l, id:ataque(l) };
+  } else if (r < pa + pb + .092) {
+    const l = Math.random() < .5 ? P.a : P.b, id = sorteia(emCampo(l));
+    if (l.amarelos.includes(id) || Math.random() < .025) { l.onze[l.onze.indexOf(id)] = null; l.expulsos.push(id); e = { t:'vermelho', l, id }; }
+    else { l.amarelos.push(id); e = { t:'amarelo', l, id }; }
+  } else if (r < pa + pb + .0945) {
+    const l = Math.random() < .5 ? P.a : P.b, id = sorteia(emCampo(l)), i = l.onze.indexOf(id);
+    l.machucados.push(id); l.onze[i] = null; e = { t:'lesao', l, id, vaga:i };
+    if (l.clube !== S.meu && l.trocas < MAX_TROCAS) {
+      const sub = banco(l).sort((x, y) => rendeNaVaga(y, l.vagas[i]) - rendeNaVaga(x, l.vagas[i]))[0];
+      if (sub) { l.onze[i] = sub.id; l.jogou.add(sub.id); l.trocas++; }
+    }
+  }
+  if (e) { e.min = P.min; P.lances.push(e); }
+  return e;
+}
+
+const banco = l => elenco(l.clube).filter(j => apto(j) && !l.jogou.has(j.id));
+
+function troca(l, vaga, entra) {
+  if (l.trocas >= MAX_TROCAS || l.jogou.has(entra)) return false;
+  l.onze[vaga] = entra; l.jogou.add(entra); l.trocas++; return true;
+}
+// Uma vaga vazia só pode ser preenchida se o jogador saiu machucado, nunca expulso
+const vagasAbertas = l => l.onze.filter(x => !x).length - l.expulsos.length;
+
+function publico(c) {
+  const t = S.tab[c.id], forma = t.u.length ? media(t.u.map(x => ({ V:1, E:.5, D:0 }[x]))) : .5;
+  const atrai = limita((c.base - 60) / 24, .3, .85) + (forma - .5) * .3;
+  return Math.round(c.cap * limita(atrai * (1.75 - c.preco / 80), .05, 1));
+}
+
+function lanca(txt, v) { S.clubes[S.meu].caixa += v; S.extrato.unshift({ r:S.rodada + 1, txt, v }); S.extrato.length = Math.min(S.extrato.length, 40); }
+
+function fechaRodada(partidas) {
+  const eu = S.meu, resumo = { itens:[] };
+  Object.values(S.jog).forEach(j => { if (j.susp) j.susp--; if (j.les) j.les--; });
+  for (const P of partidas) {
+    for (const [l, o] of [[P.a, P.b], [P.b, P.a]]) {
+      const t = S.tab[l.clube], r = l.g > o.g ? 'V' : l.g < o.g ? 'D' : 'E';
+      t.j++; t.gp += l.g; t.gc += o.g; t.p += { V:3, E:1, D:0 }[r]; t[r.toLowerCase()]++;
+      t.u.push(r); if (t.u.length > 5) t.u.shift();
+      for (const j of elenco(l.clube)) {
+        if (l.jogou.has(j.id)) {
+          j.jogos++; j.en = limita(j.en - rnd(13, 21), 30, 100);
+          if (Math.random() < .035 && j.f < 90) j.f++;
+        } else j.en = limita(j.en + 14, 0, 100);
+        j.en = limita(j.en + 7, 0, 100);
+      }
+      l.amarelos.forEach(id => { const j = S.jog[id]; if (!l.expulsos.includes(id) && ++j.am >= 3) { j.am = 0; j.susp = 1; } });
+      l.expulsos.forEach(id => S.jog[id].susp = 1);
+      l.machucados.forEach(id => S.jog[id].les = 1 + Math.floor(rnd(0, 6)));
+      if (l.clube === eu) {
+        const dif = forca(o.clube) - forca(eu);
+        S.conf += r === 'V' ? 4 + Math.max(0, dif * .4) : r === 'E' ? dif * .3 : -4 + Math.min(2, Math.max(-2, dif * .3));
+        resumo.r = r;
+        elenco(eu).forEach(j => { if (j.susp) resumo.itens.push(j.n + ' está suspenso.'); if (j.les) resumo.itens.push(j.n + ' machucado: ' + j.les + (j.les > 1 ? ' rodadas.' : ' rodada.')); });
+      }
+    }
+    P.lances.filter(e => e.t === 'gol').forEach(e => S.jog[e.id].gols++);
+  }
+  const c = S.clubes[eu], minha = partidas.find(P => P.a.clube === eu || P.b.clube === eu);
+  if (minha.a.clube === eu) { const p = publico(c); resumo.publico = p; lanca('Bilheteria: ' + p.toLocaleString('pt-BR') + ' pagantes', p * c.preco / 1e6); }
+  lanca('Cota de TV e patrocínio', S.tv[eu]);
+  lanca('Salários', -elenco(eu).reduce((s, j) => s + salario(j), 0));
+  if (c.caixa < 0) { S.conf -= 3; resumo.itens.push('Caixa no vermelho: a diretoria está irritada.'); }
+  S.res.push(partidas.map(P => [P.a.clube, P.a.g, P.b.g, P.b.clube]));
+  S.rodada++; S.recusas = {};
+  if (S.rodada > 5) S.conf += limita((S.meta - posicao(eu)) * .25, -1.5, 1.5);
+  S.conf = limita(S.conf, 0, 100);
+  geraPropostas();
+  S.titulares = S.titulares.map(i => S.jog[i] && S.jog[i].clube === eu ? i : null);
+  if (S.rodada >= RODADAS) S.fim = 'temporada';
+  if (S.conf <= 0) S.fim = 'demitido';
+  return resumo;
+}
+
+function classificacao() {
+  return Object.keys(S.tab).map(id => ({ id, ...S.tab[id], sg:S.tab[id].gp - S.tab[id].gc }))
+    .sort((a, b) => b.p - a.p || b.v - a.v || b.sg - a.sg || b.gp - a.gp || S.clubes[a.id].n.localeCompare(S.clubes[b.id].n));
+}
+const posicao = id => classificacao().findIndex(t => t.id === id) + 1;
+
+function geraPropostas() {
+  S.propostas = S.propostas.filter(p => p.ate > S.rodada && S.jog[p.j].clube === S.meu);
+  for (const j of elenco(S.meu)) {
+    if (S.propostas.some(p => p.j === j.id)) continue;
+    if (Math.random() < (j.venda ? .45 : .008)) {
+      const quem = sorteia(Object.keys(S.clubes).filter(c => c !== S.meu && elenco(c).length < MAX_ELENCO));
+      S.propostas.push({ j:j.id, c:quem, v:Math.round(valor(j) * (j.venda ? rnd(.75, 1.1) : rnd(1.15, 1.6)) * 10) / 10, ate:S.rodada + 2 });
+    }
+  }
+}
+
+function vende(p) {
+  if (elenco(S.meu).length <= MIN_ELENCO) return 'Seu elenco já está no mínimo de ' + MIN_ELENCO + ' jogadores.';
+  const j = S.jog[p.j];
+  if (j.pos === 'GOL' && elenco(S.meu).filter(x => x.pos === 'GOL').length < 2) return 'Você ficaria sem goleiro.';
+  j.clube = p.c; j.venda = false; lanca('Venda de ' + j.n, p.v);
+  S.propostas = S.propostas.filter(x => x.j !== p.j);
+  S.titulares = S.titulares.map(i => i === j.id ? null : i);
+  return '';
+}
+
+// Preço pedido: titular importante custa mais caro
+function pedida(j) {
+  const rank = elenco(j.clube).sort((a, b) => b.f - a.f).findIndex(x => x.id === j.id);
+  return Math.round(valor(j) * (rank < 5 ? 1.6 : rank < 12 ? 1.35 : 1.1) * 10) / 10;
+}
+
+function oferta(id, v) {
+  const j = S.jog[id], c = S.clubes[S.meu];
+  if (!(v > 0)) return { ok:false, txt:'Digite um valor.' };
+  if (S.recusas[id] >= 2) return { ok:false, txt:'O clube encerrou a conversa. Tente na próxima rodada.' };
+  if (v > c.caixa) return { ok:false, txt:'Você não tem esse dinheiro em caixa.' };
+  if (elenco(S.meu).length >= MAX_ELENCO) return { ok:false, txt:'Elenco cheio: o máximo é ' + MAX_ELENCO + '.' };
+  const deles = elenco(j.clube);
+  if (deles.length <= MIN_ELENCO || deles.filter(x => x.pos === j.pos).length <= (j.pos === 'GOL' ? 1 : 4)) return { ok:false, txt:'O clube não tem reposição e não vende agora.' };
+  if (v >= pedida(j) * rnd(.86, 1)) {
+    lanca('Compra de ' + j.n, -v); j.clube = S.meu; j.venda = false;
+    return { ok:true, txt:j.n + ' é seu! Já pode ser escalado.' };
+  }
+  S.recusas[id] = (S.recusas[id] || 0) + 1;
+  return { ok:false, txt:S.recusas[id] >= 2 ? 'Recusado de novo. Agora só na próxima rodada.' : 'Oferta recusada. Você tem mais uma tentativa.' };
+}
+
+const custoObra = 6, lugaresObra = 2000;
+function ampliaEstadio() {
+  const c = S.clubes[S.meu];
+  if (c.caixa < custoObra) return false;
+  lanca('Obra: mais ' + lugaresObra.toLocaleString('pt-BR') + ' lugares', -custoObra); c.cap += lugaresObra; return true;
+}
+
+function viraTemporada() {
+  const cl = classificacao(), pos = posicao(S.meu);
+  if (pos === 1) S.titulos.push(S.ano);
+  lanca('Premiação: ' + pos + 'º lugar', (21 - pos) * 1.5);
+  Object.values(S.jog).forEach(j => { j.f = limita(j.f + sorteia([-2, -1, -1, 0, 0, 0, 1, 1]), 60, 90); });
+  S.conf = limita(S.conf + (S.meta - pos) * 2, 35, 85);
+  S.ano++; iniciaTemporada();
+  return cl;
+}
+const vagasDeEmprego = () => Object.keys(S.clubes).filter(c => c !== S.meu).sort((a, b) => forca(a) - forca(b)).slice(0, 8).sort(() => Math.random() - .5).slice(0, 3);
+function assume(id) {
+  const fim = S.rodada >= RODADAS;
+  S.meu = id; S.conf = 50; S.fim = fim ? 'temporada' : null; S.propostas = []; S.recusas = {}; S.extrato = [];
+  S.meta = limita([...Object.keys(S.clubes)].sort((a, b) => forca(b) - forca(a)).indexOf(id) + 3, 1, 16);
+  S.titulares = escalaAuto(id, S.formacao);
+}
+
+if (typeof module !== 'undefined') module.exports = { novoJogo, novaPartida, minuto, fechaRodada, classificacao, escalaAuto, viraTemporada, elenco, posicao, valor, assume, estado:() => S, RODADAS };
