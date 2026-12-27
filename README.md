@@ -6,8 +6,9 @@ Jogo de técnico de futebol para navegador, feito com HTML, CSS e JavaScript pur
 
 ## O que tem no jogo
 
+- Visão geral, elenco, escalação, táticas, mercado, competições, calendário, finanças, notícias e histórico
 - 7 formações e 3 estilos de jogo
-- 10 partidas simuladas ao mesmo tempo, minuto a minuto, com pausa e até 5 trocas
+- 10 partidas simuladas ao mesmo tempo, minuto a minuto, com os dois times no campo, pausa e até 5 trocas
 - Energia, cartões, suspensões e lesões
 - Mercado com ofertas, recusas e propostas de outros clubes
 - Bilheteria, salários, ampliação do estádio e confiança da diretoria
@@ -27,9 +28,11 @@ node teste.js
 
 | Arquivo | Responsabilidade |
 | --- | --- |
-| `index.html` | Estrutura da página e estilos |
+| `index.html` | Estrutura da página |
+| `estilo.css` | Visual: cores, espaços, componentes e telas menores |
 | `elencos.js` | Dados: clubes, estádios e jogadores |
 | `motor.js` | Regras: tabela, simulação, mercado e finanças |
+| `som.js` | Vinheta de gol e apito do juiz, feitos pelo navegador |
 | `tela.js` | Interface: desenha as telas e responde aos cliques |
 | `teste.js` | Simulação de temporadas pelo terminal |
 

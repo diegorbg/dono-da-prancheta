@@ -17,7 +17,9 @@ Rode depois de qualquer mudança em `motor.js` ou `elencos.js`. O teste não cob
 - `elencos.js`: dados de clubes e jogadores
 - `motor.js`: regras, sem nada de tela (também roda no Node)
 - `tela.js`: interface e cliques, sem regras do jogo
-- `index.html`: estrutura e estilos; carrega os scripts na ordem elencos, motor, tela
+- `index.html`: estrutura; carrega os scripts na ordem elencos, motor, som, tela
+- `estilo.css`: todo o visual. Cores e espaços são variáveis no topo; em `tela.js`, `style=""` só para valor calculado
+- `som.js`: vinheta de gol e apito do juiz, feitos pelo navegador, sem arquivos
 - `teste.js`: simula temporadas no terminal
 
 ## Como trabalhar com o Diego
