@@ -189,6 +189,8 @@ button.jc:hover { background: #0006; border-color: #fff5; }
 .jc small { color: #d3e2d9; font-size: 11px; } .jc em { color: #fff; font-size: 13px; font-style: normal; font-weight: 700; } .jc em.fora { color: #ffb0b6; }
 .jc .en { width: 40px; height: 4px; margin-top: 2px; background: #0007; }
 .jc.sel { background: #2b240fd9; border-color: var(--ouro); } .jc.vazia .cam { opacity: .35; }
+.jc.fora-do-jogo { background: #3a1216d9; border-color: var(--erro); } .jc.fora-do-jogo.sel { border-color: var(--ouro); }
+.aviso button { margin-left: auto; flex: none; }
 .jc.vazia:is(button) { border: 1px dashed var(--ouro); }
 .selo { position: absolute; top: 3px; right: calc(50% - 22px); width: 8px; height: 11px; border-radius: 1px; background: var(--ouro); }
 .jc.novo { animation: chega .7s ease-out; }
@@ -264,7 +266,7 @@ button.jc:hover { background: #0006; border-color: #fff5; }
 .duplo .cam { width: 30px; height: 30px; } .duplo .jc { padding: 1px; line-height: 1.2; } .duplo .jc em { font-size: 12px; } .duplo .selo { right: calc(50% - 17px); }
 @container (max-width: 560px) {
   .duplo { height: 660px; background: repeating-linear-gradient(var(--gramado) 0 10%, var(--gramado-2) 10% 20%); }
-  .duplo .jc { left: var(--x); top: var(--y); width: 19.5%; }
+  .duplo .jc { left: var(--x); top: var(--y); width: 19.8%; padding-inline: 0; font-size: 11.5px; letter-spacing: -.02em; }
   .duplo .deitado { display: none; } .duplo .em-pe { display: block; }
 }
 #mexe.fim { order: -1; background: var(--card-verde); } #mexe.fim h2 { font-size: 22px; }
@@ -280,6 +282,8 @@ dialog { width: min(94vw, 480px); padding: var(--e5); border: 1px solid var(--bo
 dialog[open] { animation: entra .18s ease-out; } dialog::backdrop { background: #050706cc; }
 dialog h2 { margin-bottom: var(--e3); font-size: 20px; } dialog p { margin-bottom: var(--e3); } dialog input { width: 100%; margin: 6px 0 var(--e4); } dialog textarea { margin-bottom: var(--e3); }
 dialog button { display: inline-flex; align-items: center; gap: var(--e2); }
+.convites { display: grid; gap: var(--e2); margin-bottom: var(--e4); } .convites button { padding: var(--e3); text-align: left; gap: var(--e3); } .convites .cam { width: 40px; height: 40px; flex: none; }
+.convites b, .convites small { display: block; } .convites small { color: var(--mudo); font-size: 13px; font-weight: 400; }
 .mais-lista { display: grid; grid-template-columns: 1fr 1fr; gap: var(--e2); margin-bottom: var(--e4); } .mais-lista button { min-height: 52px; text-align: left; }
 
 /* ---------- TELAS MENORES ---------- */

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#0e1110">
 <title>Dono da Prancheta</title>
-<meta name="claude:search" content="Jogo de técnico de futebol em português com os 20 clubes da Série A de 2027. A pessoa escolhe um clube, escala o time, define a tática, acompanha a rodada ao vivo, negocia jogadores e cuida do caixa e do estádio. Visual escuro, com verde e dourado. Também chamado de manager de futebol ou simulador de técnico.">
+<meta name="claude:search" content="Jogo de técnico de futebol em português com os 40 clubes das Séries A e B de 2027. A pessoa começa num clube da Série B, escala o time, define a tática, acompanha a rodada ao vivo, negocia jogadores e cuida do caixa e do estádio. Visual escuro, com verde e dourado. Também chamado de manager de futebol ou simulador de técnico.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
@@ -25,17 +25,18 @@
       <circle class="bola" cx="410" cy="170" r="8"/><circle class="bola" cx="330" cy="70" r="8"/>
     </svg>
     <div class="w">
-      <div class="marca"><svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><path d="M7 5h18a2 2 0 0 1 2 2v20a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM12 3h8v5h-8z"/><path class="jogada" d="m10 21 4 4m0-4-4 4M16 21c1-5 3-7 6-8"/></svg>Série A 2027</div>
+      <div class="marca"><svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><path d="M7 5h18a2 2 0 0 1 2 2v20a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM12 3h8v5h-8z"/><path class="jogada" d="m10 21 4 4m0-4-4 4M16 21c1-5 3-7 6-8"/></svg>Temporada 2027</div>
       <h1>Dono da Prancheta</h1>
-      <p>Você escala, contrata, paga as contas e aguenta a torcida. São 38 rodadas da Série A de 2027.</p>
+      <p>Você escala, contrata, paga as contas e aguenta a torcida. Comece na Série B e leve seu clube até a elite.</p>
       <button class="go" id="continuar" hidden>Continuar meu jogo</button>
+      <p id="antigo" class="mut" hidden>Seu jogo salvo é de uma versão anterior, sem a Série B, e não abre mais. Comece uma carreira nova.</p>
     </div>
   </div>
   <div class="w">
-    <h2><label for="nome">Qual é o seu nome, treinador?</label></h2>
+    <h2><label for="nome">Qual nome do treinador?</label></h2>
     <input id="nome" maxlength="30" autocomplete="off" placeholder="Digite seu nome" aria-describedby="erro-nome">
     <p id="erro-nome" class="ruim" role="alert"></p>
-    <h2>Qual clube você assume?</h2>
+    <h2>Qual clube da Série B você assume?</h2>
     <div id="clubes"></div>
     <p class="nota">Jogo independente, sem ligação com clubes, atletas ou ligas. Elencos de 2026 pesquisados na Wikipédia; forças, valores e finanças são estimativas do jogo.</p>
   </div>
@@ -85,6 +86,7 @@
 <dialog id="dlg"></dialog>
 
 <script src="elencos.js"></script>
+<script src="elencos-b.js"></script>
 <script src="motor.js"></script>
 <script src="som.js"></script>
 <script src="tela.js"></script>

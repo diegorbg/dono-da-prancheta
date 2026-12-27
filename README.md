@@ -1,17 +1,20 @@
 # Dono da Prancheta
 
-Jogo de técnico de futebol para navegador, feito com HTML, CSS e JavaScript puro, sem frameworks. Você assume um dos 20 clubes da Série A de 2027, escala o time, negocia jogadores, cuida do caixa e acompanha a rodada ao vivo.
+Jogo de técnico de futebol para navegador, feito com HTML, CSS e JavaScript puro, sem frameworks. Você começa num clube da Série B de 2027, escala o time, negocia jogadores, cuida do caixa e acompanha a rodada ao vivo.
 
 **Jogar online:** https://diegorbg.github.io/dono-da-prancheta/
 
 ## O que tem no jogo
 
 - Visão geral, elenco, escalação, táticas, mercado, competições, calendário, finanças, notícias e histórico
-- 7 formações e 3 estilos de jogo
-- 10 partidas simuladas ao mesmo tempo, minuto a minuto, com os dois times no campo, pausa e até 5 trocas
+- Escalação montada por você, com opção de salvar o time titular
+- 7 formações e 3 estilos de jogo, que também mudam durante a partida
+- Séries A e B com 20 clubes cada, acesso e rebaixamento
+- 20 partidas simuladas ao mesmo tempo, minuto a minuto, com os dois times no campo, pausa e até 5 trocas
 - Energia, cartões, suspensões e lesões
 - Mercado com ofertas, recusas e propostas de outros clubes
 - Bilheteria, salários, ampliação do estádio e confiança da diretoria
+- Convites de outros clubes para o técnico que faz um bom trabalho
 - Progresso salvo no navegador (localStorage)
 
 ## Como rodar
@@ -30,7 +33,8 @@ node teste.js
 | --- | --- |
 | `index.html` | Estrutura da página |
 | `estilo.css` | Visual: cores, espaços, componentes e telas menores |
-| `elencos.js` | Dados: clubes, estádios e jogadores |
+| `elencos.js` | Dados da Série A: clubes, estádios e jogadores |
+| `elencos-b.js` | Dados da Série B |
 | `motor.js` | Regras: tabela, simulação, mercado e finanças |
 | `som.js` | Vinheta de gol e apito do juiz, feitos pelo navegador |
 | `tela.js` | Interface: desenha as telas e responde aos cliques |
@@ -44,9 +48,12 @@ A cada minuto, o jogo compara o ataque de um time com a defesa do outro. A difer
 
 ## Próximos passos
 
-- [ ] Série B, com acesso e rebaixamento
-- [ ] Copa do Brasil
+- [x] Série B, com acesso e rebaixamento
+- [x] Propostas de outros clubes para o técnico
 - [ ] Idade e evolução dos jogadores
+- [ ] Libertadores
+- [ ] Seleção e Copa do Mundo
+- [ ] Premier League, La Liga e Champions
 
 ## Créditos
 
