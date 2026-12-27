@@ -77,6 +77,7 @@ function noCampo({ j, vaga, pos, clube, x, y, acao = '', cls = '', vazio = 'Vazi
 function capa() {
   $('capa').hidden = false; $('jogo').hidden = true; $('vivo').hidden = true;
   const salvo = le(); $('continuar').hidden = !valido(salvo);
+  if (!$('nome').value && valido(salvo) && salvo.tecnico) $('nome').value = salvo.tecnico.nome;
   $('clubes').innerHTML = CLUBES.map(c => `<button data-a="escolhe" data-v="${c.id}">${camisa(c)}<span><b>${c.n}</b><small>${c.est}</small><small>Caixa: ${din(c.caixa)}</small></span></button>`).join('');
 }
 
@@ -84,8 +85,8 @@ function desenha() {
   if (S.fim && ['visao', 'time'].includes(aba)) aba = 'tabela'; // sem próximo jogo, essas telas não têm o que mostrar
   $('capa').hidden = true; $('jogo').hidden = false;
   const c = S.clubes[S.meu];
-  $('quem').innerHTML = camisa(c) + `<div><div class="nome">${esc(c.n)}</div><span class="mut">Série A ${+S.ano}</span></div>`;
-  $('nums').innerHTML = `<div><dt>Rodada</dt><dd>${Math.min(S.rodada + 1, RODADAS)} de ${RODADAS}</dd></div><div><dt>Posição</dt><dd>${S.rodada ? posicao(S.meu) + 'º' : 'Estreia'}</dd></div><div><dt>Caixa</dt><dd class="${c.caixa < 0 ? 'ruim' : ''}">${din(c.caixa)}</dd></div><div><dt>Diretoria</dt><dd><div id="conf" class="${S.conf < 30 ? 'baixa' : ''}" role="img" aria-label="Confiança ${Math.round(S.conf)} de 100"><i style="width:${+S.conf}%"></i></div></dd></div>`;
+  $('quem').innerHTML = camisa(c) + `<div><div class="nome">${esc(c.n)}</div><span class="mut">Técnico: ${esc(S.tecnico.nome)}</span></div>`;
+  $('nums').innerHTML = `<div class="so"><dt>Série A</dt><dd>${+S.ano}</dd></div><div><dt>Rodada</dt><dd>${Math.min(S.rodada + 1, RODADAS)} de ${RODADAS}</dd></div><div><dt>Posição</dt><dd>${S.rodada ? posicao(S.meu) + 'º' : 'Estreia'}</dd></div><div><dt>Caixa</dt><dd class="${c.caixa < 0 ? 'ruim' : ''}">${din(c.caixa)}</dd></div><div><dt>Diretoria</dt><dd><div id="conf" class="${S.conf < 30 ? 'baixa' : ''}" role="img" aria-label="Confiança ${Math.round(S.conf)} de 100"><i style="width:${+S.conf}%"></i></div></dd></div>`;
   const item = k => `<button data-a="aba" data-v="${k}" class="${aba === k ? 'on' : ''} ${NO_CELULAR.includes(k) ? '' : 'extra'}" ${aba === k ? 'aria-current="page"' : ''}>${icone(k)}<span>${MENU[k]}</span>${k === 'mercado' && S.propostas.length ? `<i class="conta" aria-label="${S.propostas.length} propostas">${S.propostas.length}</i>` : ''}</button>`;
   $('abas').innerHTML = Object.keys(MENU).map(item).join('') + `<button data-a="mais" class="mais ${NO_CELULAR.includes(aba) ? '' : 'on'}">${icone('mais')}<span>Mais</span></button>`;
   const tela = $('tela'), mudou = tela.dataset.aba !== aba;
@@ -187,6 +188,8 @@ function telaNoticias() {
     const art = Object.values(S.jog).sort((a, b) => b.gols - a.gols)[0];
     if (art.gols) por('Artilharia', 'gol', `${art.n} é o artilheiro, com ${art.gols} ${art.gols > 1 ? 'gols' : 'gol'}`, S.clubes[art.clube].n);
   } else por('Série A', 'tabela', `Começa a Série A ${S.ano}`, `O ${c.n} estreia contra o ${jogoDaRodada(0).adv.n}.`);
+  const ps = S.tecnico.passagens[S.tecnico.passagens.length - 1];
+  if (!(ps.v + ps.e + ps.d)) por('Técnico', 'elenco', `${S.tecnico.nome} é o novo técnico do ${c.n}`);
   if (S.conf < 30) por('Diretoria', 'alerta', `Diretoria do ${c.n} demonstra insatisfação`, `A confiança no técnico caiu para ${Math.round(S.conf)} de 100.`);
   else if (!S.rodada) por('Diretoria', 'clube', `Diretoria do ${c.n} define a meta: terminar até o ${S.meta}º lugar`);
   if (c.caixa < 0) por('Finanças', 'alerta', `${c.n} está com o caixa no vermelho`, `O saldo é de ${din(c.caixa)}.`);
@@ -202,8 +205,12 @@ function telaNoticias() {
 // ---------- Histórico da carreira ----------
 function telaHistorico() {
   const t = S.tab[S.meu], ap = t.j ? Math.round(t.p / (t.j * 3) * 100) + '%' : 'Sem jogos';
+  const n = numerosDaCarreira(), tec = S.tecnico;
+  const passagens = [...tec.passagens].reverse().map((p, i) => `<tr class="${i ? '' : 'eu'}"><td class="l"><span class="clube">${camisa(S.clubes[p.clube])}${esc(S.clubes[p.clube].n)}</span></td><td>${+p.ano}</td><td>${p.v + p.e + p.d}</td><td>${+p.v}</td><td>${+p.e}</td><td>${+p.d}</td><td>${p.titulos.length}</td></tr>`).join('');
   return `${titulo('Histórico da carreira')}
-  <div class="grade duas">${card('Títulos', S.titulos.length ? S.titulos.map(a => `<div class="lin"><span class="ouro">${icone('tabela')}</span><span class="cresce">Campeão da Série A</span><b>${+a}</b></div>`).join('') : '<p class="mut">Nenhum título ainda. O primeiro aparece aqui.</p>')}
+  <div class="grade duas">${card(esc(tec.nome), `<div class="numeros">${numero('Jogos', n.j)}${numero('Vitórias', n.v)}${numero('Empates', n.e)}${numero('Derrotas', n.d)}${numero('Aproveitamento', n.j ? n.aproveitamento + '%' : 'Sem jogos')}${numero('Títulos', S.titulos.length, S.titulos.length ? 'ouro' : '')}</div>
+  <table class="cla"><thead><tr><th class="l">Clube</th><th>Desde</th><th>J</th><th>V</th><th>E</th><th>D</th><th>Títulos</th></tr></thead><tbody>${passagens}</tbody></table>`, '<button class="link" data-a="renomeia">Mudar nome</button>', 'inteiro')}
+  ${card('Títulos', S.titulos.length ? S.titulos.map(a => `<div class="lin"><span class="ouro">${icone('tabela')}</span><span class="cresce">Campeão da Série A</span><b>${+a}</b></div>`).join('') : '<p class="mut">Nenhum título ainda. O primeiro aparece aqui.</p>')}
   ${card(`Campanha de ${+S.ano}`, `<div class="numeros">${numero('Clube', esc(S.clubes[S.meu].n))}${numero('Posição', t.j ? posicao(S.meu) + 'º' : 'Estreia')}${numero('Aproveitamento', ap)}${numero('Vitórias', t.v)}${numero('Empates', t.e)}${numero('Derrotas', t.d)}${numero('Gols feitos', t.gp)}${numero('Gols sofridos', t.gc)}${numero('Saldo', t.gp - t.gc)}</div>`)}
   ${card('Jogo salvo', '<p class="mut">O progresso fica só neste navegador. Para levar a outro aparelho, copie o código.</p><div class="row"><button data-a="copia">Copiar código</button><button data-a="carrega">Carregar código</button><button data-a="novo">Começar outro jogo</button></div>', '', 'inteiro')}</div>`;
 }
@@ -346,10 +353,22 @@ function fimDeFase() {
   }
 }
 
+const limpaNome = t => t.trim().replace(/\s+/g, ' ');
+// Devolve o nome digitado na capa; se estiver vazio, avisa e devolve ''
+function pedeNome() {
+  const nome = limpaNome($('nome').value);
+  $('nome').classList.toggle('falta', !nome);
+  $('erro-nome').textContent = nome ? '' : 'Digite seu nome antes de escolher o clube.';
+  if (!nome) $('nome').focus();
+  return nome;
+}
+
 const acoes = {
-  escolhe(v) { if (valido(le())) return dialogo(`<h2>Começar do zero?</h2><p>O jogo salvo neste navegador será apagado.</p><div class="row"><button class="go" data-a="confirma" data-v="${esc(v)}">Começar do zero</button><button data-a="fecha">Voltar</button></div>`); acoes.confirma(v); },
-  confirma(v) { $('dlg').close(); novoJogo(CLUBES, v); aba = 'visao'; sel = null; desenha(); scrollTo(0, 0); },
-  continuar() { S = le(); desenha(); fimDeFase(); },
+  escolhe(v) { if (!pedeNome()) return; if (valido(le())) return dialogo(`<h2>Começar do zero?</h2><p>O jogo salvo neste navegador será apagado.</p><div class="row"><button class="go" data-a="confirma" data-v="${esc(v)}">Começar do zero</button><button data-a="fecha">Voltar</button></div>`); acoes.confirma(v); },
+  confirma(v) { $('dlg').close(); novoJogo(CLUBES, v, pedeNome()); aba = 'visao'; sel = null; desenha(); scrollTo(0, 0); },
+  renomeia() { dialogo(`<h2>Mudar nome</h2><label for="novo-nome">Seu nome de treinador</label><input id="novo-nome" maxlength="30" autocomplete="off" value="${esc(S.tecnico.nome)}"><div class="row"><button class="go" data-a="salvaNome">Salvar</button><button data-a="fecha">Cancelar</button></div>`); },
+  salvaNome() { const nome = limpaNome($('novo-nome').value); if (!nome) return $('novo-nome').focus(); S.tecnico.nome = nome; $('dlg').close(); desenha(); },
+  continuar() { S = completaSalvo(le()); desenha(); fimDeFase(); },
   aba(v) { if ($('dlg').open) $('dlg').close(); aba = v; sel = null; aviso = ''; desenha(); scrollTo(0, 0); },
   mais() { dialogo(`<h2>Mais</h2><div class="mais-lista">${Object.keys(MENU).filter(k => !NO_CELULAR.includes(k)).map(k => `<button data-a="aba" data-v="${k}" class="${aba === k ? 'on' : ''}">${icone(k)}${MENU[k]}</button>`).join('')}</div><button data-a="fecha">Fechar</button>`); },
   formacao(v) { mudaFormacao(v); },
@@ -383,7 +402,7 @@ const acoes = {
   novo() { capa(); scrollTo(0, 0); },
   async copia() { const t = JSON.stringify(S); try { await navigator.clipboard.writeText(t); dialogo('<h2>Código copiado</h2><p>Guarde num arquivo de texto e use Carregar código no outro aparelho.</p><button data-a="fecha">Fechar</button>'); } catch (e) { dialogo('<h2>Copie o código</h2><textarea id="cod" rows="6" readonly></textarea><button data-a="fecha">Fechar</button>'); $('cod').value = t; $('cod').select(); } },
   carrega() { dialogo('<h2>Carregar jogo</h2><p>Cole o código salvo. Ele substitui o jogo atual.</p><textarea id="cod" rows="6" aria-label="Código"></textarea><p id="erro" class="ruim"></p><div class="row"><button class="go" data-a="usa">Carregar</button><button data-a="fecha">Fechar</button></div>'); },
-  usa() { try { const s = JSON.parse($('cod').value); if (!valido(s)) throw 0; S = s; $('dlg').close(); desenha(); fimDeFase(); } catch (e) { $('erro').textContent = 'Esse código não é de um jogo salvo. Copie de novo, inteiro.'; } }
+  usa() { try { const s = JSON.parse($('cod').value); if (!valido(s)) throw 0; S = completaSalvo(s); $('dlg').close(); desenha(); fimDeFase(); } catch (e) { $('erro').textContent = 'Esse código não é de um jogo salvo. Copie de novo, inteiro.'; } }
 };
 document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b && !b.disabled) acoes[b.dataset.a](b.dataset.v); });
 $('continuar').addEventListener('click', acoes.continuar);
@@ -391,6 +410,7 @@ $('dlg').addEventListener('cancel', e => { if (S && S.fim) e.preventDefault(); }
 document.addEventListener('input', e => {
   const { id, value } = e.target;
   if (id === 'fq' || id === 'fmax' || id === 'fpos') { filtro[id === 'fq' ? 'q' : id === 'fmax' ? 'max' : 'pos'] = value; $('achados').innerHTML = listaMercado(); }
+  if (id === 'nome' && limpaNome(value)) { $('nome').classList.remove('falta'); $('erro-nome').textContent = ''; }
   if (id === 'preco') { const c = S.clubes[S.meu]; c.preco = +value; const p = publico(c); $('vpreco').textContent = 'R$ ' + value; $('pub').textContent = p.toLocaleString('pt-BR'); $('renda').textContent = din(p * c.preco / 1e6); guarda(); }
   if (id === 'formacao') mudaFormacao(value);
 });
@@ -398,6 +418,6 @@ document.addEventListener('input', e => {
 // Se a página for atualizada com o jogo aberto, volta para onde estava
 const hot = window.claude && window.claude.hot;
 if (hot && hot.snapshot) hot.snapshot(() => ({ S:S && !L ? S : le(), aba, dentro:!$('jogo').hidden }));
-const inicia = d => { if (d && d.dentro && valido(d.S)) { S = d.S; aba = d.aba || 'visao'; desenha(); fimDeFase(); } else capa(); };
+const inicia = d => { if (d && d.dentro && valido(d.S)) { S = completaSalvo(d.S); aba = d.aba || 'visao'; desenha(); fimDeFase(); } else capa(); };
 if (hot && hot.ready) hot.ready(inicia); else inicia(hot && hot.data);
 }

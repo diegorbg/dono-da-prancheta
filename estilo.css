@@ -119,6 +119,10 @@ tbody tr:last-child td { border-bottom: 0; }
 .arte .traco { stroke: var(--ouro); stroke-opacity: .8; stroke-width: 3; stroke-dasharray: 9 8; stroke-linecap: round; }
 .arte .xis { stroke: var(--acao); stroke-opacity: .9; stroke-width: 4; stroke-linecap: round; }
 .arte .bola { stroke: var(--texto); stroke-opacity: .6; stroke-width: 3; }
+#nome { width: min(100%, 360px); min-height: 48px; font-size: 16px; }
+#nome.falta { border-color: var(--erro); }
+#erro-nome { min-height: 20px; margin-top: var(--e1); font-size: 13px; }
+#capa #erro-nome + h2 { margin-top: var(--e2); }
 #clubes { display: grid; grid-template-columns: repeat(auto-fill, minmax(212px, 1fr)); gap: var(--e3); }
 #clubes button { display: flex; align-items: center; gap: var(--e3); padding: var(--e3); text-align: left; background: var(--card); border-color: var(--borda); border-radius: var(--raio); }
 #clubes button:hover { background: var(--card-verde); border-color: var(--acao); }
@@ -142,6 +146,7 @@ tbody tr:last-child td { border-bottom: 0; }
 #top { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--e3) var(--e5); padding: var(--e3) var(--e5); border-bottom: 1px solid var(--borda); }
 #quem { display: flex; align-items: center; gap: var(--e3); }
 #quem .cam { width: 38px; height: 38px; }
+#quem .mut { display: block; overflow-wrap: anywhere; }
 #quem .nome { font-size: 17px; font-weight: 700; line-height: 1.2; }
 #nums { display: flex; gap: var(--e5); }
 #nums dt { color: var(--mudo); font-size: 12px; } #nums dd { font-weight: 600; white-space: nowrap; }
@@ -212,6 +217,7 @@ button.jc:hover { background: #0006; border-color: #fff5; }
 .cla td { padding-block: 6px; } .cla td:first-child { padding-left: 10px; color: var(--mudo); }
 .cla .g4 td:first-child { box-shadow: inset 3px 0 var(--acao); } .cla .z4 td:first-child { box-shadow: inset 3px 0 var(--erro); }
 .cla .eu td { background: var(--card-verde); font-weight: 600; }
+.cla td:first-child .clube { color: var(--texto); }
 .legenda { margin-top: var(--e3); } .legenda i { display: inline-block; width: 10px; height: 10px; margin: 0 6px 0 0; border-radius: 2px; } .legenda .g { background: var(--acao); } .legenda .z { margin-left: var(--e4); background: var(--erro); }
 .jg { display: grid; grid-template-columns: 1fr 48px 1fr; gap: 6px; align-items: center; padding: 7px 4px; border-bottom: 1px solid var(--borda); border-radius: 3px; font-size: 13px; }
 .jg:last-child { border-bottom: 0; } .jg span:first-child { text-align: right; } .jg b { text-align: center; white-space: nowrap; } .jg.meu { background: var(--card-verde); }

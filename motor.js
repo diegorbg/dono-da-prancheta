@@ -13,8 +13,24 @@ const salario = j => .008 + valor(j) * .006;                               // po
 
 let S; // o jogo salvo inteiro mora aqui
 
-function novoJogo(clubes, meu) {
+// Carreira do técnico: uma passagem por clube comandado. O total é a soma das passagens
+const novaPassagem = (clube, ano) => ({ clube, ano, v:0, e:0, d:0, titulos:[] });
+const passagemAtual = () => S.tecnico.passagens[S.tecnico.passagens.length - 1];
+function numerosDaCarreira() {
+  const soma = k => S.tecnico.passagens.reduce((s, p) => s + p[k], 0), v = soma('v'), e = soma('e'), d = soma('d'), j = v + e + d;
+  return { j, v, e, d, aproveitamento:j ? Math.round((v * 3 + e) / (j * 3) * 100) : 0 };
+}
+// Jogo salvo antes de existir técnico: só dá para recuperar a temporada atual
+function completaSalvo(s) {
+  if (s.tecnico && Array.isArray(s.tecnico.passagens) && s.tecnico.passagens.length) return s;
+  const { v, e, d } = s.tab[s.meu];
+  s.tecnico = { nome:'Treinador', passagens:[{ ...novaPassagem(s.meu, s.ano), v, e, d }] };
+  return s;
+}
+
+function novoJogo(clubes, meu, nome = 'Treinador') {
   S = { v:1, ano:2027, rodada:0, meu, clubes:{}, jog:{}, conf:55, estilo:'eq', formacao:'4-3-3', titulares:[], titulos:[], propostas:[], recusas:{}, extrato:[], fim:null };
+  S.tecnico = { nome, passagens:[novaPassagem(meu, S.ano)] };
   let id = 1;
   for (const c of clubes) {
     S.clubes[c.id] = { id:c.id, n:c.n, cid:c.cid, est:c.est, cap:c.cap, base:c.base, caixa:c.caixa, c:c.c, p:c.p, preco:60 };
@@ -179,6 +195,7 @@ function fechaRodada(partidas) {
         const dif = forca(o.clube) - forca(eu);
         S.conf += r === 'V' ? 4 + Math.max(0, dif * .4) : r === 'E' ? dif * .3 : -4 + Math.min(2, Math.max(-2, dif * .3));
         resumo.r = r;
+        passagemAtual()[r.toLowerCase()]++;
         elenco(eu).forEach(j => { if (j.susp) resumo.itens.push(j.n + ' está suspenso.'); if (j.les) resumo.itens.push(j.n + ' machucado: ' + j.les + (j.les > 1 ? ' rodadas.' : ' rodada.')); });
       }
     }
@@ -259,7 +276,7 @@ function ampliaEstadio() {
 // Título, premiação e confiança: sempre do clube que o usuário comandou no campeonato
 function fechaCampanha() {
   const pos = posicao(S.meu);
-  if (pos === 1) S.titulos.push(S.ano);
+  if (pos === 1) { S.titulos.push(S.ano); passagemAtual().titulos.push(S.ano); }
   lanca('Premiação: ' + pos + 'º lugar', (21 - pos) * 1.5);
   S.conf = limita(S.conf + (S.meta - pos) * 2, 35, 85);
   S.campanhaFechada = true;
@@ -280,6 +297,7 @@ function assume(id) {
   S.meu = id; S.conf = 50; S.fim = fim ? 'temporada' : null; S.propostas = []; S.recusas = {}; S.extrato = [];
   S.meta = limita([...Object.keys(S.clubes)].sort((a, b) => forca(b) - forca(a)).indexOf(id) + 3, 1, 16);
   S.titulares = escalaAuto(id, S.formacao);
+  S.tecnico.passagens.push(novaPassagem(id, fim ? S.ano + 1 : S.ano));
 }
 
-if (typeof module !== 'undefined') module.exports = { novoJogo, novaPartida, minuto, fechaRodada, classificacao, escalaAuto, viraTemporada, elenco, posicao, valor, assume, estado:() => S, RODADAS };
+if (typeof module !== 'undefined') module.exports = { novoJogo, novaPartida, minuto, fechaRodada, classificacao, escalaAuto, viraTemporada, elenco, posicao, valor, assume, numerosDaCarreira, completaSalvo, estado:() => S, RODADAS };

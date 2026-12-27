@@ -27,6 +27,9 @@ for (const clube of CLUBES) {
   }
   assert.strictEqual(tabela.reduce((s, t) => s + t.sg, 0), 0, 'a soma dos saldos de gols é zero');
 
+  const n = M.numerosDaCarreira(), minha = S.tab[clube.id];
+  assert.deepStrictEqual([n.j, n.v, n.e, n.d], [38, minha.v, minha.e, minha.d], 'a carreira do técnico bate com a tabela');
+
   const campeao = S.clubes[tabela[0].id].n;
   campeoes[campeao] = (campeoes[campeao] || 0) + 1;
 }
@@ -78,11 +81,14 @@ function temporadaPronta(meu, campeao, lanterna) {
   assert.strictEqual(S.clubes.vil.caixa, antigo + 1.5, 'a premiação do 20º lugar vai para o clube antigo');
   assert.strictEqual(S.clubes.fla.caixa, novo, 'o clube novo não recebe premiação pela campanha do usuário');
   assert.strictEqual(S.conf, 50, 'a confiança no clube novo começa em 50');
+  assert.deepStrictEqual(S.tecnico.passagens.map(p => [p.clube, p.ano]), [['vil', 2027], ['fla', 2028]], 'a troca de clube abre uma passagem nova');
+  assert.strictEqual(M.numerosDaCarreira().j, 38, 'os jogos do clube antigo continuam na carreira');
 
   // A temporada seguinte, já no clube novo, precisa fechar normalmente
   S.tab.fla.p = 200;
   M.viraTemporada();
   assert.deepStrictEqual(S.titulos, [2028], 'o título seguinte, no clube novo, conta');
+  assert.deepStrictEqual(S.tecnico.passagens.map(p => p.titulos), [[], [2028]], 'o título fica na passagem certa');
 }
 
 // Demitido no meio do campeonato: vale o clube em que ele terminou
@@ -96,7 +102,24 @@ function temporadaPronta(meu, campeao, lanterna) {
   assert.deepStrictEqual(S.titulos, [2027], 'quem assume no meio e é campeão ganha o título');
 }
 
+// ---------- Técnico ----------
+{
+  M.novoJogo(CLUBES, 'san', 'Ana');
+  const S = M.estado();
+  assert.strictEqual(S.tecnico.nome, 'Ana', 'o nome do técnico é guardado');
+  assert.strictEqual(M.numerosDaCarreira().aproveitamento, 0, 'sem jogos, o aproveitamento é zero');
+  Object.assign(S.tecnico.passagens[0], { v:2, e:1, d:1 });
+  assert.strictEqual(M.numerosDaCarreira().aproveitamento, 58, '7 pontos em 12 são 58%');
+
+  // Jogo salvo antes de existir técnico
+  delete S.tecnico;
+  Object.assign(S.tab.san, { v:3, e:2, d:1 });
+  M.completaSalvo(S);
+  assert.strictEqual(M.numerosDaCarreira().j, 6, 'o jogo salvo antigo ganha a passagem da temporada atual');
+}
+
 console.log('Tudo certo:', CLUBES.length, 'temporadas simuladas.');
 console.log('Virada de temporada e troca de clube: certo.');
+console.log('Carreira do técnico: certo.');
 console.log('Média de gols por jogo:', (gols / partidas).toFixed(2));
 console.log('Campeões:', campeoes);
