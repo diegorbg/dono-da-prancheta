@@ -1,7 +1,7 @@
 // MODO DE TESTE: abre o jogo direto num momento difícil de alcançar jogando.
-// Uso: index.html?teste=oitavas, ?teste=penaltis, ?teste=final, ?teste=campeao ou ?teste=selecao
+// Uso: index.html?teste=oitavas, ?teste=penaltis, ?teste=final, ?teste=campeao, ?teste=selecao ou ?teste=copa
 // Usa outra chave no localStorage, então não mexe na carreira de verdade.
-const TESTES = { oitavas:'Oitavas', penaltis:'Pênaltis', final:'Final', campeao:'Festa do título', selecao:'Convite da seleção' };
+const TESTES = { oitavas:'Oitavas', penaltis:'Pênaltis', final:'Final', campeao:'Festa do título', selecao:'Convite da seleção', copa:'Copa do Mundo' };
 const modoTeste = (t => TESTES[t] ? t : null)(new URLSearchParams(location.search).get('teste'));
 
 // Monta uma carreira pronta no Flamengo e simula a liga até o dia certo da Libertadores
@@ -9,7 +9,8 @@ function preparaTeste(tipo, clubes) {
   const simula = ps => { for (let i = 0; i < 90; i++) ps.forEach(minuto); return ps; };
   novoJogo(clubes, 'fla', 'Técnico de teste');
   completaSelecoes(SELECOES, clubes);
-  if (tipo === 'selecao') return testaConvite(simula);
+  if (tipo === 'selecao') return testaConvite(simula, RODADA_SELECAO);
+  if (tipo === 'copa') { testaConvite(simula, RODADAS); S.fim = 'temporada'; S.festas = ['A', 'B', 'L'].map(s => s + S.ano); return aceitaSelecao('BRA'); }
   const alvo = { oitavas:0, penaltis:1, final:6, campeao:6 }[tipo];
   while (S.rodada < DATAS_LIB[alvo]) {
     S.conf = 60; S.titulares = escalaAuto(S.meu, S.formacao);
@@ -29,10 +30,10 @@ function preparaTeste(tipo, clubes) {
 }
 
 // Vai até a rodada 35 de 2030 e recebe o convite. ?teste=selecao&conf=60 mostra quem chama com 60 de confiança
-function testaConvite(simula) {
+function testaConvite(simula, ate) {
   while (S.ano < PRIMEIRA_COPA) { S.ano++; S.ultima = {}; passaOAno(); }
   S.ultima = null; iniciaTemporada();
-  while (S.rodada < RODADA_SELECAO) {
+  while (S.rodada < ate) {
     S.conf = 60; S.titulares = escalaAuto(S.meu, S.formacao);
     if (copaAgora()) fechaDiaDaCopa(simula(partidasDaCopa()));
     else fechaRodada(simula(S.jogos[S.rodada].map(novaPartida)));

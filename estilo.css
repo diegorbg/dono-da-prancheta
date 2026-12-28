@@ -355,6 +355,17 @@ dialog button { display: inline-flex; align-items: center; gap: var(--e2); }
 .convites b, .convites small { display: block; } .convites small { color: var(--mudo); font-size: 13px; font-weight: 400; }
 .mais-lista { display: grid; grid-template-columns: 1fr 1fr; gap: var(--e2); margin-bottom: var(--e4); } .mais-lista button { min-height: 52px; text-align: left; }
 
+/* ---------- COPA DO MUNDO ---------- */
+.caminho { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: var(--e2); margin: 0; padding: 0; list-style: none; }
+.caminho li { display: grid; justify-items: center; align-content: start; gap: var(--e1); padding: var(--e3) var(--e1); border: 1px solid var(--borda); border-radius: var(--raio-p); font-size: 13px; text-align: center; } .caminho small { color: var(--mudo); font-size: 11px; } .caminho b { font-size: 16px; }
+.caminho .agora { border-color: var(--ouro); background: #2a2415; } .caminho .falta { border-style: dashed; color: var(--mudo); } .interroga { display: grid; place-items: center; height: 28px; font-size: 18px; }
+.grupos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--e4); } .grupos .meu-grupo { border-color: var(--acao); }
+.grupo-copa { font-size: 14px; } .grupo-copa :is(td, th) { padding: 7px 4px; } .grupo-copa :is(td, th):not(:first-child) { width: 32px; } .grupo-copa td:first-child { padding-left: 10px; }
+.grupo-copa .passa td:first-child { box-shadow: inset 3px 0 var(--acao); } .grupo-copa .terceiro td:first-child { box-shadow: inset 3px 0 var(--ouro); } .grupo-copa .eu td { background: var(--card-verde); font-weight: 600; }
+/* Na Copa são 23 outros jogos: a tabela do grupo vem antes deles */
+.na-copa #tabV { order: -1; }
+.legenda.acima { margin: 0 0 var(--e3); } .legenda .o { margin-left: var(--e4); background: var(--ouro); }
+
 /* ---------- FESTA DO TÍTULO ---------- */
 #festa { --j: min(13vw, 17vh, 118px); width: 100vw; max-width: none; height: 100dvh; max-height: none; padding: 0; border: 0; border-radius: 0; overflow: hidden; background: #0a1d17; text-align: center; }
 #festa[open] { display: block; } .fundo-festa { position: absolute; inset: 0; width: 100%; height: 100%; }
@@ -377,7 +388,7 @@ dialog button { display: inline-flex; align-items: center; gap: var(--e2); }
 
 /* ---------- TELAS MENORES ---------- */
 @media (max-width: 1180px) {
-  .grade { grid-template-columns: repeat(2, 1fr); }
+  .grade, .grupos { grid-template-columns: repeat(2, minmax(0, 1fr)); } .caminho { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .tabela-lado { grid-template-columns: minmax(0, 1fr); }
   #vivo { display: block; overflow-y: auto; }
   .placar { position: sticky; top: 0; z-index: 2; }
@@ -399,7 +410,7 @@ dialog button { display: inline-flex; align-items: center; gap: var(--e2); }
   #nums { width: 100%; justify-content: space-between; gap: var(--e2); } #nums dd { font-size: 14px; } #conf { width: 64px; }
   h1 { font-size: 22px; } .so { display: none; }
   .placar-pen { gap: var(--e2); } .marcas { gap: 3px; } .marcas i { width: 20px; height: 20px; font-size: 11px; } .soma { font-size: 26px; } .convite-pen { gap: 2px; padding: var(--e2); } .convite-pen p { font-size: 13px; } .chamada > div:first-child > b { font-size: 19px; } .quem { flex-direction: column; align-items: flex-end; gap: 4px; }
-  .grade, .grade.duas, .noticias, .opcoes.largas, .ao { grid-template-columns: minmax(0, 1fr); }
+  .grade, .grade.duas, .noticias, .opcoes.largas, .ao, .grupos { grid-template-columns: minmax(0, 1fr); }
   .faixa { grid-template-columns: 1fr 1fr; gap: var(--e2); } .numero b { font-size: 17px; } .opcoes { grid-template-columns: repeat(3, 1fr); gap: var(--e2); } .opcao { padding: var(--e2); }
   .card { padding: var(--e3); } .campo.solo { height: 480px; } .campo.solo .jc { width: 20%; padding-inline: 0; font-size: 11.5px; letter-spacing: -.02em; } .time > .card:first-child { padding-inline: var(--e1); } .time .cab { padding-inline: var(--e2); } #clubes { grid-template-columns: 1fr; }
   #capa .arte { opacity: .35; right: -140px; } .manchete h2 { font-size: 19px; }

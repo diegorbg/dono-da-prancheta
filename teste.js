@@ -404,6 +404,35 @@ for (const [conf, fim] of [[25, null], [12, 'demitido']]) {
   assert.ok(V.ano === 2030 && V.sel.NOR.jog.length >= 26 && M.idade(V.sel.NOR.jog.find(j => j.n === 'Erling Haaland')) === 30, 'jogo salvo antigo ganha as seleções');
   console.log('Seleções: certo.');
 }
+// ---------- Copa do Mundo: fase de grupos ----------
+{
+  const SEL = require('./selecoes.js'), TODOS = [...CLUBES, ...require('./elencos-lib.js').map(c => ({ ...c, serie:'L', caixa:40 }))];
+  M.novoJogo(TODOS, 'nau'); M.completaSelecoes(SEL, TODOS); const S = M.estado();
+  while (S.ano < 2030) { S.ano++; S.ultima = {}; M.passaOAno(); }
+  M.aceitaSelecao('SEN');
+  const foto = () => JSON.stringify([S.clubes, S.jog, S.meu, S.titulares, S.formacao, S.caixa, S.conf, S.tab]), antes = foto();
+  M.comecaMundial();
+  assert.ok(M.noMundial() && S.meu === 'SEN' && Object.keys(S.clubes).length === 48 && Object.keys(S.jog).length === 48 * 26, 'na Copa só existem as 48 seleções, com 26 cada');
+  assert.ok(S.mundial.grupos.length === 12 && new Set(S.mundial.grupos.flat()).size === 48, '12 grupos sem repetir ninguém');
+  assert.ok(S.titulares.every(id => S.jog[id].clube === 'SEN'), 'a escalação é da seleção');
+  for (let dia = 0; dia < 3; dia++) {
+    const ps = M.partidasDoMundial(); assert.ok(ps.length === 24 && ps.slice(0, 2).some(p => [p.a.clube, p.b.clube].includes('SEN')), '24 jogos, com o meu grupo na frente');
+    for (let i = 0; i < 90; i++) ps.forEach(M.minuto);
+    const r = M.fechaDiaDoMundial(ps); assert.ok(r.r && (r.passou === undefined) === (dia < 2), 'só sabe se passou no último dia');
+    S.titulares = M.escalaAuto(S.meu, S.formacao);
+  }
+  for (const g of S.mundial.grupos) {
+    const t = M.classificaGrupo(g);
+    assert.ok(t.every(x => x.j === 3 && new Set(S.mundial.jogos.flat().filter(j => j.includes(x.id)).map(j => j[0] === x.id ? j[3] : j[0])).size === 3), 'cada um joga com os outros três');
+    assert.ok(t.every((x, i) => !i || t[i - 1].p >= x.p) && t.reduce((s, x) => s + x.sg, 0) === 0, 'tabela em ordem');
+  }
+  const passam = M.passaramDoGrupo();
+  assert.ok(passam.length === 32 && new Set(passam).size === 32 && S.mundial.grupos.every(g => passam.includes(M.classificaGrupo(g)[1].id)), 'passam 32');
+  M.trocaDeMundo(); assert.strictEqual(foto(), antes, 'o clube volta igual'); M.trocaDeMundo();
+  M.voltaAoClube(); assert.ok(!M.noMundial() && S.ano === 2031 && S.meu === 'nau' && !S.selecao && !S.fim, 'começa 2031 no clube');
+  console.log('Copa do Mundo, grupos: certo.');
+}
+
 // ---------- Festa do título ----------
 {
   M.novoJogo(CLUBES, 'nau'); const S = M.estado();
