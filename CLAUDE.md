@@ -36,5 +36,6 @@ Rode depois de qualquer mudança em `motor.js` ou `elencos.js`. O teste não cob
 
 - Nome, telas, textos e visual são próprios. Não copie nenhum outro jogo.
 - Clubes e jogadores são reais, mas sem escudos oficiais: use camisas nas cores dos clubes.
+- Todo mata-mata usa o mesmo desenho de chave: a função `chaveamento`, em `tela.js`. Não crie outro para cada competição.
 - Código, textos e commits em português.
 - O jogo salvo fica no localStorage. Se mudar o formato de `S`, trate os jogos salvos antigos (`S.v` guarda a versão).
