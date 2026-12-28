@@ -4,7 +4,7 @@ const Som = {
   ligado: true,
   ctx: null,
   // Duração de cada apito, em segundos
-  APITOS: { inicio:[.45], intervalo:[.25, .55], fim:[.25, .25, .9] },
+  APITOS: { inicio:[.45], intervalo:[.25, .55], fim:[.25, .25, .9], penalti:[.2] },
   // Cada nota: [altura em Hz, quando começa, quanto dura]. Dó, mi, sol e o acorde cheio no fim
   MEU_GOL: [[523, 0, .2], [659, .11, .2], [784, .22, .25], [523, .4, .9], [659, .4, .9], [784, .4, .9], [1047, .4, .9]],
   GOL_SOFRIDO: [[392, 0, .25], [311, .16, .4]],
@@ -26,6 +26,11 @@ const Som = {
   },
 
   gol(meu) { if (this.prepara()) this.vinheta(this.ctx, this.ctx.currentTime + .02, meu ? this.MEU_GOL : this.GOL_SOFRIDO); },
+
+  // Contagem do pênalti: um toque curto por segundo, mais agudo no fim
+  tique(fim) { if (this.prepara()) this.vinheta(this.ctx, this.ctx.currentTime + .01, [[fim ? 880 : 587, 0, .09]]); },
+  // Pancada na bola: tom grave e seco
+  chute() { if (this.prepara()) this.vinheta(this.ctx, this.ctx.currentTime + .01, [[110, 0, .16], [165, 0, .08]]); },
 
   apito(momento) {
     if (!this.prepara()) return;

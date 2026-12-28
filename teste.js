@@ -282,6 +282,68 @@ for (const [conf, fim] of [[25, null], [12, 'demitido']]) {
   assert.ok(antigo.nasc && antigo.pot >= antigo.f, 'jogo salvo antigo ganha idade');
 }
 
+// ---------- Libertadores e pênaltis ----------
+{
+  const COM_LIB = [...CLUBES, ...require('./elencos-lib.js').map(c => ({ ...c, serie:'L', caixa:40 }))];
+  const joga = ps => { for (let i = 0; i < 90; i++) ps.forEach(M.minuto); return ps; };
+  const daLib = S => S.lib.fases[0].flatMap(c => [c.a, c.b]);
+  M.novoJogo(COM_LIB, 'fla');
+  const S = M.estado();
+  assert.strictEqual(new Set(daLib(S)).size, 16, 'a copa começa com 16 clubes diferentes');
+  assert.ok(S.lib.fases[0].every(c => S.clubes[c.a].serie !== 'A' || S.clubes[c.b].serie !== 'A'), 'brasileiros não se enfrentam nas oitavas');
+
+  let jogosDaCopa = 0;
+  while (S.rodada < M.RODADAS) {
+    S.conf = 60; S.titulares = M.escalaAuto('fla', S.formacao);
+    if (M.copaAgora()) { M.fechaDiaDaCopa(joga(M.partidasDaCopa())); jogosDaCopa++; }
+    else M.fechaRodada(joga(S.jogos[S.rodada].map(M.novaPartida)));
+  }
+  assert.deepStrictEqual(S.lib.fases.map(f => f.length), [8, 4, 2, 1], 'oitavas, quartas, semifinal e final');
+  assert.ok(S.lib.campeao, 'a copa termina antes da liga');
+  for (const c of S.lib.fases.flat()) {
+    const soma = c.jogos.reduce(([x, y], [a, b]) => [x + a, y + b], [0, 0]), [x, y] = soma[0] === soma[1] ? c.pen : soma;
+    assert.ok(x !== y && c.passa === (x > y ? c.a : c.b), 'passa quem fez mais gols na soma, ou quem ganhou nos pênaltis');
+    assert.strictEqual(!!c.pen, soma[0] === soma[1], 'só tem pênaltis quando a soma empata');
+  }
+  assert.strictEqual(S.tab.fla.j, 38, 'jogo da copa não conta na tabela da liga');
+  assert.strictEqual(M.numerosDaCarreira().j, 38 + jogosDaCopa, 'mas conta na carreira do técnico');
+  assert.strictEqual(S.titulos.some(t => t.serie === 'L'), S.lib.campeao === 'fla', 'o título vai para quem foi campeão');
+
+  const quatro = M.classificacao('A').slice(0, 4).map(t => t.id), campeao = S.lib.campeao;
+  M.viraTemporada();
+  assert.ok(quatro.every(id => daLib(S).includes(id)), 'os 4 primeiros da Série A jogam a copa do ano seguinte');
+  assert.strictEqual(S.ultima.campeaoLib, campeao, 'o campeão fica guardado para as notícias');
+
+  // Quem está fora só acompanha, e o jogo salvo antigo ganha a copa
+  M.novoJogo(CLUBES, 'nau'); const N = M.estado(); delete N.lib;
+  M.completaCopa(COM_LIB);
+  assert.strictEqual(daLib(N).length, 16, 'jogo salvo antigo ganha a copa');
+  while (N.rodada < 34) { N.conf = 60; N.titulares = M.escalaAuto('nau', N.formacao); assert.ok(!M.copaAgora()); M.fechaRodada(joga(N.jogos[N.rodada].map(M.novaPartida))); }
+  assert.ok(N.lib.campeao, 'sem o usuário, a copa anda sozinha');
+
+  // Volta: 2 a 1 na ida para o visitante de hoje, 1 a 0 para o mandante de hoje, tudo igual
+  const P = M.novaPartida(['fla', 'boc']); Object.assign(P, { volta:true, decide:true, copa:{ a:'boc', b:'fla', jogos:[[2, 1]] } });
+  P.a.g = 1; assert.deepStrictEqual(M.placarSomado(P), [2, 2]); assert.ok(M.vaiAosPenaltis(P), 'soma empatada leva aos pênaltis');
+  P.a.g = 2; assert.ok(!M.vaiAosPenaltis(P), 'soma desempatada não leva');
+
+  const total = 40000, conta = { gol:0, defesa:0 };
+  for (let i = 0; i < total; i++) conta[M.cobranca(M.cantoSorteado(), M.cantoSorteado(), 78, 78)]++;
+  assert.ok(conta.gol / total > .7 && conta.gol / total < .8, 'cerca de 75% das cobranças viram gol');
+  assert.ok(Array.from({ length:200 }, () => M.cobranca('ea', 'db', 60, 90)).every(r => r !== 'defesa'), 'goleiro no lado errado nunca defende');
+  for (const canto of ['ea', 'eb', 'm']) {
+    let gols = 0; for (let i = 0; i < 20000; i++) gols += M.cobranca(canto, M.cantoSorteado(), 78, 78) === 'gol';
+    assert.ok(gols / 20000 > .7 && gols / 20000 < .8, 'nenhum canto é muito melhor que os outros: ' + canto);
+  }
+  for (let i = 0; i < 500; i++) {
+    const D = M.novaDisputa(P), ids = []; let n = 0;
+    while (!M.acabouDisputa(D)) { const u = M.bate(D); if (u.l === P.a) ids.push(u.id); n++; }
+    const [x, y] = M.placarDosPenaltis(D, P);
+    assert.ok(x !== y && n >= 6, 'a disputa sempre tem vencedor');
+    assert.strictEqual(new Set(ids.slice(0, 11)).size, Math.min(ids.length, 11), 'ninguém bate duas vezes antes de todos baterem');
+  }
+  console.log('Pênaltis convertidos:', Math.round(conta.gol / total * 100) + '%');
+}
+
 console.log('Tudo certo:', CLUBES.length / 2, 'temporadas simuladas.');
 console.log('Virada de temporada e troca de clube: certo.');
 console.log('Acesso e rebaixamento: certo.');
@@ -291,5 +353,6 @@ console.log('Demissão: certo.');
 console.log('Convites para o técnico: certo.');
 console.log('Demissões nos outros clubes: certo.');
 console.log('Idade e aposentadoria: certo.');
+console.log('Libertadores e pênaltis: certo.');
 console.log('Média de gols por jogo:', (gols / partidas).toFixed(2));
 console.log('Campeões:', campeoes);

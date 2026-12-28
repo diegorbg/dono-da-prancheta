@@ -15,6 +15,7 @@ Jogo de técnico de futebol para navegador, feito com HTML, CSS e JavaScript pur
 - Jogadores envelhecem, evoluem e se aposentam, e garotos da base ocupam as vagas
 - Mercado com ofertas, recusas e propostas de outros clubes
 - Bilheteria, salários, ampliação do estádio e confiança da diretoria
+- Libertadores em mata-mata com 16 clubes, e pênaltis em que você escolhe o canto
 - Convites de outros clubes para o técnico que faz um bom trabalho
 - Progresso salvo no navegador (localStorage)
 
@@ -36,6 +37,8 @@ node teste.js
 | `estilo.css` | Visual: cores, espaços, componentes e telas menores |
 | `elencos.js` | Dados da Série A: clubes, estádios e jogadores |
 | `elencos-b.js` | Dados da Série B |
+| `modo-teste.js` | Abre direto num ponto da Libertadores: `index.html?teste=oitavas`, `penaltis` ou `final` |
+| `elencos-lib.js` | Dados dos clubes de fora do Brasil na Libertadores |
 | `motor.js` | Regras: tabela, simulação, mercado e finanças |
 | `som.js` | Vinheta de gol e apito do juiz, feitos pelo navegador |
 | `tela.js` | Interface: desenha as telas e responde aos cliques |
@@ -52,7 +55,7 @@ A cada minuto, o jogo compara o ataque de um time com a defesa do outro. A difer
 - [x] Série B, com acesso e rebaixamento
 - [x] Propostas de outros clubes para o técnico
 - [x] Idade, evolução e aposentadoria dos jogadores
-- [ ] Libertadores
+- [x] Libertadores
 - [ ] Seleção e Copa do Mundo
 - [ ] Premier League, La Liga e Champions
 

@@ -41,17 +41,20 @@ function numerosDaCarreira() {
 function novoJogo(clubes, meu, nome = 'Treinador') {
   S = { v:2, ano:2027, rodada:0, meu, clubes:{}, jog:{}, conf:55, estilo:'eq', formacao:'4-3-3', titulares:[], titulos:[], propostas:[], recusas:{}, extrato:[], fim:null, ultima:null, salva:null, convites:[], espera:0, semTecnico:[], demissoes:{} };
   S.tecnico = { nome, passagens:[novaPassagem(meu, S.ano)] };
-  let id = 1;
-  for (const c of clubes) {
-    S.clubes[c.id] = { id:c.id, n:c.n, cid:c.cid, est:c.est, cap:c.cap, base:c.base, serie:c.serie, caixa:c.caixa, c:c.c, p:c.p, preco:60 };
-    for (const pos of POS) c[pos].split(',').forEach((txt, i) => {
-      const d = leJogador(txt), f = d.f || c.base - 2 - i % 4, nasc = d.nasc || nascEstimado(f, c.base);
-      S.jog[id] = { id, n:d.n, pos, f, nasc, pot:d.pot || potencial(f, S.ano - nasc), clube:c.id, en:100, am:0, susp:0, les:0, gols:0, jogos:0, venda:false };
-      id++;
-    });
-  }
+  clubes.forEach(insereClube);
   iniciaTemporada();
   return S;
+}
+
+// serie: A, B ou L (clubes de fora do Brasil, que só jogam a Libertadores)
+function insereClube(c) {
+  let id = Math.max(0, ...Object.keys(S.jog)) + 1;
+  S.clubes[c.id] = { id:c.id, n:c.n, cid:c.cid, est:c.est, cap:c.cap, base:c.base, serie:c.serie, caixa:c.caixa, c:c.c, p:c.p, preco:60 };
+  for (const pos of POS) c[pos].split(',').forEach((txt, i) => {
+    const d = leJogador(txt), f = d.f || c.base - 2 - i % 4, nasc = d.nasc || nascEstimado(f, c.base);
+    S.jog[id] = { id, n:d.n, pos, f, nasc, pot:d.pot || potencial(f, S.ano - nasc), clube:c.id, en:100, am:0, susp:0, les:0, gols:0, jogos:0, venda:false };
+    id++;
+  });
 }
 
 // ---------- Idade, evolução e aposentadoria ----------
@@ -123,10 +126,11 @@ function metaDe(id) {
   return limita(ordem.indexOf(id) + 3, 1, 16);
 }
 
+const novaLinha = () => ({ p:0, j:0, v:0, e:0, d:0, gp:0, gc:0, u:[] });
 function iniciaTemporada() {
   const ids = Object.keys(S.clubes);
   S.rodada = 0; S.fim = null; S.convites = []; S.semTecnico = []; S.demissoes = {}; S.propostas = []; S.recusas = {};
-  S.tab = {}; ids.forEach(i => S.tab[i] = { p:0, j:0, v:0, e:0, d:0, gp:0, gc:0, u:[] });
+  S.tab = {}; ids.forEach(i => S.tab[i] = novaLinha());
   // As duas séries jogam juntas: cada rodada tem os 10 jogos da A e os 10 da B
   const a = montaTabela(daSerie('A')), b = montaTabela(daSerie('B'));
   S.jogos = a.map((jogos, r) => [...jogos, ...b[r]]); S.res = [];
@@ -134,6 +138,7 @@ function iniciaTemporada() {
   S.tv = Object.fromEntries(ids.map(i => [i, elenco(i).reduce((s, j) => s + salario(j), 0) * .62]));
   S.meta = metaDe(S.meu);
   S.titulares = escalaAuto(S.meu, S.formacao);
+  S.lib = daSerie('L').length ? criaCopa(S.classificados) : null;
 }
 
 // Turno e returno pelo método do círculo
@@ -234,7 +239,8 @@ function minuto(P) {
   P.min++;
   const A = setores(P.a), B = setores(P.b);
   const ritmo = ESTILOS[P.a.estilo][1] * ESTILOS[P.b.estilo][1];
-  const la = 1.38 * Math.exp((A.ata - B.def) / 17) * ritmo, lb = 1.08 * Math.exp((B.ata - A.def) / 17) * ritmo;
+  const [casa, visita] = P.neutro ? [1.22, 1.22] : [1.38, 1.08]; // o mandante leva vantagem, menos em campo neutro
+  const la = casa * Math.exp((A.ata - B.def) / 17) * ritmo, lb = visita * Math.exp((B.ata - A.def) / 17) * ritmo;
   const r = Math.random(), emCampo = l => l.onze.filter(Boolean);
   let e = null;
   const ataque = l => {
@@ -283,24 +289,33 @@ function publico(c) {
 
 function lanca(txt, v) { S.clubes[S.meu].caixa += v; S.extrato.unshift({ r:S.rodada + 1, txt, v }); S.extrato.length = Math.min(S.extrato.length, 40); }
 
+// Cansaço, cartões e lesões de um time depois de um jogo, na liga ou na copa
+function contaElenco(l) {
+  for (const j of elenco(l.clube)) {
+    if (l.jogou.has(j.id)) {
+      j.en = limita(j.en - rnd(13, 21), 30, 100);
+      if (idade(j) <= JOVEM && j.f < j.pot && Math.random() < .06) j.f++; // garoto que joga cresce mais rápido
+    } else j.en = limita(j.en + 14, 0, 100);
+    j.en = limita(j.en + 7, 0, 100);
+  }
+  l.amarelos.forEach(id => { const j = S.jog[id]; if (!l.expulsos.includes(id) && ++j.am >= 3) { j.am = 0; j.susp = 1; } });
+  l.expulsos.forEach(id => S.jog[id].susp = 1);
+  l.machucados.forEach(id => S.jog[id].les = 1 + Math.floor(rnd(0, 6)));
+}
+const resultado = (l, o) => l.g > o.g ? 'V' : l.g < o.g ? 'D' : 'E';
+const desfalques = () => elenco(S.meu).flatMap(j => [...(j.susp ? [j.n + ' está suspenso.'] : []), ...(j.les ? [j.n + ' machucado: ' + j.les + (j.les > 1 ? ' rodadas.' : ' rodada.')] : [])]);
+function bilheteria() { const c = S.clubes[S.meu], p = publico(c); lanca('Bilheteria: ' + p.toLocaleString('pt-BR') + ' pagantes', p * c.preco / 1e6); return p; }
+
 function fechaRodada(partidas) {
   const eu = S.meu, resumo = { itens:[] };
   Object.values(S.jog).forEach(j => { if (j.susp) j.susp--; if (j.les) j.les--; });
   for (const P of partidas) {
     for (const [l, o] of [[P.a, P.b], [P.b, P.a]]) {
-      const t = S.tab[l.clube], r = l.g > o.g ? 'V' : l.g < o.g ? 'D' : 'E';
+      const t = S.tab[l.clube], r = resultado(l, o);
       t.j++; t.gp += l.g; t.gc += o.g; t.p += { V:3, E:1, D:0 }[r]; t[r.toLowerCase()]++;
       t.u.push(r); if (t.u.length > 5) t.u.shift();
-      for (const j of elenco(l.clube)) {
-        if (l.jogou.has(j.id)) {
-          j.jogos++; j.en = limita(j.en - rnd(13, 21), 30, 100);
-          if (idade(j) <= JOVEM && j.f < j.pot && Math.random() < .06) j.f++; // garoto que joga cresce mais rápido
-        } else j.en = limita(j.en + 14, 0, 100);
-        j.en = limita(j.en + 7, 0, 100);
-      }
-      l.amarelos.forEach(id => { const j = S.jog[id]; if (!l.expulsos.includes(id) && ++j.am >= 3) { j.am = 0; j.susp = 1; } });
-      l.expulsos.forEach(id => S.jog[id].susp = 1);
-      l.machucados.forEach(id => S.jog[id].les = 1 + Math.floor(rnd(0, 6)));
+      elenco(l.clube).forEach(j => { if (l.jogou.has(j.id)) j.jogos++; });
+      contaElenco(l);
       if (l.clube === eu) {
         const dif = forca(o.clube) - forca(eu);
         S.conf += r === 'V' ? 4 + Math.max(0, dif * .4) : r === 'E' ? dif * .3 : -PESO_DERROTA + limita(dif * .3, -2, 2);
@@ -309,13 +324,13 @@ function fechaRodada(partidas) {
         if (meus >= 3 && t.u.slice(-3).join('') === 'DDD') S.conf -= PESO_CRISE;
         resumo.r = r;
         passagemAtual()[r.toLowerCase()]++;
-        elenco(eu).forEach(j => { if (j.susp) resumo.itens.push(j.n + ' está suspenso.'); if (j.les) resumo.itens.push(j.n + ' machucado: ' + j.les + (j.les > 1 ? ' rodadas.' : ' rodada.')); });
+        resumo.itens.push(...desfalques());
       }
     }
     P.lances.filter(e => e.t === 'gol').forEach(e => S.jog[e.id].gols++);
   }
   const c = S.clubes[eu], minha = partidas.find(P => P.a.clube === eu || P.b.clube === eu);
-  if (minha.a.clube === eu) { const p = publico(c); resumo.publico = p; lanca('Bilheteria: ' + p.toLocaleString('pt-BR') + ' pagantes', p * c.preco / 1e6); }
+  if (minha.a.clube === eu) resumo.publico = bilheteria();
   lanca('Cota de TV e patrocínio', S.tv[eu]);
   lanca('Salários', -elenco(eu).reduce((s, j) => s + salario(j), 0));
   if (c.caixa < 0) { S.conf -= 3; resumo.itens.push('Caixa no vermelho: a diretoria está irritada.'); }
@@ -329,6 +344,7 @@ function fechaRodada(partidas) {
   if (S.conf <= CONF_DEMISSAO) S.fim = 'demitido';
   demiteTecnicos();
   geraConvites();
+  adiantaCopa();
   return resumo;
 }
 
@@ -440,7 +456,8 @@ function fechaCampanha() {
 // Os 4 últimos da A trocam de lugar com os 4 primeiros da B
 function trocaDeSerie() {
   const a = classificacao('A').map(t => t.id), b = classificacao('B').map(t => t.id), sobem = b.slice(0, SOBEM), caem = a.slice(-SOBEM);
-  S.ultima = { ano:S.ano, campeaoA:a[0], campeaoB:b[0], sobem, caem };
+  S.classificados = a.slice(0, VAGAS_LIB);
+  S.ultima = { ano:S.ano, campeaoA:a[0], campeaoB:b[0], sobem, caem, campeaoLib:S.lib && S.lib.campeao };
   sobem.forEach(id => S.clubes[id].serie = 'A');
   caem.forEach(id => S.clubes[id].serie = 'B');
 }
@@ -448,10 +465,11 @@ function trocaDeSerie() {
 function viraTemporada() {
   if (!S.campanhaFechada) fechaCampanha(); // quem trocou de clube depois da última rodada já fechou em assume()
   S.campanhaFechada = false;
+  while (S.lib && !S.lib.campeao) simulaDiaDaCopa();
   trocaDeSerie();
   S.ano++; passaOAno(); iniciaTemporada();
 }
-const vagasDeEmprego = () => Object.keys(S.clubes).filter(c => c !== S.meu).sort((a, b) => forca(a) - forca(b)).slice(0, 8).sort(() => Math.random() - .5).slice(0, 3);
+const vagasDeEmprego = () => Object.keys(S.clubes).filter(c => c !== S.meu && S.clubes[c].serie !== 'L').sort((a, b) => forca(a) - forca(b)).slice(0, 8).sort(() => Math.random() - .5).slice(0, 3);
 function assume(id) {
   const fim = S.rodada >= RODADAS;
   if (fim) fechaCampanha(); // antes de trocar S.meu, para valer o clube antigo
@@ -459,6 +477,139 @@ function assume(id) {
   S.meta = metaDe(id);
   S.titulares = escalaAuto(id, S.formacao); S.salva = null;
   S.tecnico.passagens.push(novaPassagem(id, fim ? S.ano + 1 : S.ano));
+  adiantaCopa(); // o clube novo pode estar fora da copa
 }
 
-if (typeof module !== 'undefined') module.exports = { novoJogo, novaPartida, minuto, fechaRodada, classificacao, escalaAuto, encaixa, salvaEscalacao, usaSalva, mudaFormacaoNoJogo, geraConvites, demiteTecnicos, idade, evolui, passaOAno, completaIdades, leJogador, recusaConvites, viraTemporada, elenco, posicao, valor, assume, numerosDaCarreira, podeComecar, estado:() => S, RODADAS };
+// ---------- Libertadores: mata-mata com 16 clubes ----------
+const VAGAS_LIB = 4; // quantos da Série A se classificam para o ano seguinte
+const FASES = ['Oitavas de final', 'Quartas de final', 'Semifinal', 'Final'];
+const DATAS_LIB = [14, 16, 20, 22, 26, 28, 33]; // depois de qual rodada da liga cai cada dia: ida e volta de cada fase, e a final
+const PREMIO_FASE = [3, 4, 6, 8], PREMIO_LIB = 20; // em milhões: por chegar a cada fase, e pelo título
+
+const mistura = v => { const r = [...v]; for (let i = r.length - 1; i > 0; i--) { const k = Math.floor(Math.random() * (i + 1)); [r[i], r[k]] = [r[k], r[i]]; } return r; };
+// Confronto: a joga em casa primeiro. jogos guarda [gols de a, gols de b] de cada partida
+const confronto = ([a, b]) => ({ a, b, jogos:[], pen:null, passa:null });
+
+function criaCopa(classificados) {
+  const brasil = classificados || daSerie('A').sort((x, y) => forca(y) - forca(x)).slice(0, VAGAS_LIB), fora = mistura(daSerie('L'));
+  // Nas oitavas os brasileiros não se enfrentam: cada um pega um clube de fora
+  const pares = brasil.map(id => [id, fora.pop()]);
+  while (fora.length) pares.push([fora.pop(), fora.pop()]);
+  if (brasil.includes(S.meu)) lanca('Libertadores: vaga nas oitavas', PREMIO_FASE[0]);
+  return { ano:S.ano, dia:0, fases:[mistura(pares).map(p => confronto(mistura(p)))], campeao:null };
+}
+
+const faseDaCopa = () => S.lib.fases.length - 1;
+const confrontosDaVez = () => S.lib.fases[faseDaCopa()];
+const meuConfronto = () => S.lib && !S.lib.campeao ? confrontosDaVez().find(c => c.a === S.meu || c.b === S.meu) : null;
+const temDiaDeCopa = () => !!S.lib && !S.lib.campeao && S.rodada >= DATAS_LIB[S.lib.dia];
+const copaAgora = () => temDiaDeCopa() && !!meuConfronto(); // o próximo jogo do usuário é da copa
+
+function partidasDaCopa() {
+  const final = faseDaCopa() === FASES.length - 1;
+  // Os clubes de fora jogam a liga deles, então também chegam com algum cansaço
+  confrontosDaVez().flatMap(c => [c.a, c.b]).filter(id => S.clubes[id].serie === 'L').flatMap(elenco).forEach(j => { j.en = rnd(75, 100); });
+  return confrontosDaVez().map(c => {
+    const volta = c.jogos.length === 1, P = novaPartida(volta ? [c.b, c.a] : [c.a, c.b]);
+    return Object.assign(P, { copa:c, volta, decide:volta || final, neutro:final });
+  });
+}
+
+// Gols somados de cada lado da partida, contando o jogo de ida
+function placarSomado(P) {
+  const [ga, gb] = P.copa.jogos[0] || [0, 0];
+  return P.volta ? [P.a.g + gb, P.b.g + ga] : [P.a.g, P.b.g];
+}
+const vaiAosPenaltis = P => P.decide && placarSomado(P)[0] === placarSomado(P)[1];
+
+function fechaDiaDaCopa(partidas) {
+  const resumo = { itens:[] }, fase = faseDaCopa();
+  for (const P of partidas) {
+    const c = P.copa, lados = [P.a, P.b];
+    lados.flatMap(l => elenco(l.clube)).forEach(j => { if (j.susp) j.susp--; });
+    lados.forEach(contaElenco);
+    if (P.decide) {
+      let [x, y] = placarSomado(P);
+      if (x === y) { const pen = P.pen || simulaPenaltis(P); c.pen = P.volta ? [pen[1], pen[0]] : pen; [x, y] = pen; }
+      c.passa = x > y ? P.a.clube : P.b.clube;
+    }
+    c.jogos.push(P.volta ? [P.b.g, P.a.g] : [P.a.g, P.b.g]);
+    const eu = lados.find(l => l.clube === S.meu);
+    if (!eu) continue;
+    resumo.r = resultado(eu, lados.find(l => l !== eu));
+    passagemAtual()[resumo.r.toLowerCase()]++;
+    S.conf += { V:3, E:0, D:-2 }[resumo.r];
+    if (P.a === eu && !P.neutro) resumo.publico = bilheteria();
+    if (P.decide) { resumo.passou = c.passa === S.meu; S.conf += resumo.passou ? 5 : -4; }
+    resumo.itens.push(...desfalques());
+  }
+  S.lib.dia++;
+  if (partidas[0].decide) {
+    const passam = confrontosDaVez().map(c => c.passa), meu = passam.includes(S.meu);
+    if (passam.length === 1) {
+      S.lib.campeao = passam[0];
+      if (meu) { S.titulos.push({ ano:S.ano, serie:'L' }); passagemAtual().titulos.push(S.ano); lanca('Campeão da Libertadores', PREMIO_LIB); S.conf += 15; resumo.campeao = true; }
+    } else {
+      S.lib.fases.push(Array.from({ length:passam.length / 2 }, (_, i) => confronto(mistura([passam[i * 2], passam[i * 2 + 1]]))));
+      if (meu) lanca('Libertadores: ' + FASES[fase + 1], PREMIO_FASE[fase + 1]);
+    }
+  }
+  S.conf = limita(S.conf, 0, 100);
+  if (resumo.r && S.conf <= CONF_DEMISSAO) S.fim = 'demitido';
+  adiantaCopa();
+  return resumo;
+}
+
+function simulaDiaDaCopa() {
+  const ps = partidasDaCopa();
+  for (let i = 0; i < 90; i++) ps.forEach(minuto);
+  fechaDiaDaCopa(ps);
+}
+// Sem o clube do usuário, a copa anda sozinha quando chega a data
+function adiantaCopa() { if (temDiaDeCopa() && !meuConfronto()) simulaDiaDaCopa(); }
+
+// Jogos salvos antes da Libertadores: entram os clubes de fora. Se a data das oitavas já passou, a copa começa no ano seguinte
+function completaCopa(clubes) {
+  const faltam = clubes.filter(c => !S.clubes[c.id]);
+  faltam.forEach(insereClube);
+  faltam.forEach(c => { S.tab[c.id] = novaLinha(); S.tv[c.id] = 0; });
+  if (S.lib === undefined) S.lib = S.rodada < DATAS_LIB[0] ? criaCopa() : null;
+}
+
+// ---------- Pênaltis ----------
+const CANTOS = { ea:'Esquerda no alto', eb:'Esquerda embaixo', m:'Meio', da:'Direita no alto', db:'Direita embaixo' };
+const cantoSorteado = () => sorteia(Object.keys(CANTOS));
+
+// O que acontece numa cobrança: 'gol' ou 'defesa'. A bola sempre vai no canto escolhido
+function cobranca(bola, pulo, forcaBatedor, forcaGoleiro) {
+  const alto = bola[1] === 'a', mesmoLado = bola !== 'm' && bola[0] === pulo[0];
+  // Chance de o goleiro defender. No meio, quem pulou embaixo ainda pode salvar com o pé
+  const chance = bola === pulo ? (alto ? .8 : .9) : mesmoLado ? .35 : bola === 'm' && pulo[1] === 'b' ? .12 : 0;
+  return chance && Math.random() < limita(chance + (forcaGoleiro - forcaBatedor) / 100, .03, .97) ? 'defesa' : 'gol';
+}
+
+// Disputa: cada lado tem a fila de batedores e as marcas (true = gol). vez diz quem cobra agora
+function novaDisputa(P) {
+  const lado = l => ({ l, fila:l.onze.filter(Boolean).sort((a, b) => batida(b) - batida(a)), marcas:[] });
+  return { lados:mistura([lado(P.a), lado(P.b)]), vez:0, ultima:null };
+}
+const batida = id => { const j = S.jog[id]; return j.f + { GOL:-30, DEF:-6, MEI:0, ATA:3 }[j.pos]; };
+const golsDe = lado => lado.marcas.filter(Boolean).length;
+function batedoresLivres(lado) { const n = lado.fila.length, ja = lado.marcas.length % n, bateram = (lado.usados || []).slice(-ja || n * 9); return lado.fila.filter(id => !bateram.includes(id)); }
+function acabouDisputa({ lados:[x, y] }) {
+  const falta = l => Math.max(0, 5 - l.marcas.length), gx = golsDe(x), gy = golsDe(y);
+  if (x.marcas.length < 5 || y.marcas.length < 5) return gx > gy + falta(y) || gy > gx + falta(x);
+  return x.marcas.length === y.marcas.length && gx !== gy;
+}
+// batedor, bola e pulo podem vir do usuário; o que faltar é escolhido pelo jogo
+function bate(D, { batedor, bola = cantoSorteado(), pulo = cantoSorteado() } = {}) {
+  const lado = D.lados[D.vez], outro = D.lados[1 - D.vez], id = batedor || batedoresLivres(lado)[0];
+  const goleiro = S.jog[outro.l.onze[0]], r = cobranca(bola, pulo, batida(id), goleiro ? rendeNaVaga(goleiro, 'GOL') : 45);
+  lado.usados = [...(lado.usados || []), id]; lado.marcas.push(r === 'gol');
+  D.ultima = { id, bola, pulo, r, l:lado.l }; D.vez = 1 - D.vez;
+  return D.ultima;
+}
+const placarDosPenaltis = (D, P) => [P.a, P.b].map(l => golsDe(D.lados.find(x => x.l === l)));
+function simulaPenaltis(P, D = novaDisputa(P)) { while (!acabouDisputa(D)) bate(D); return placarDosPenaltis(D, P); }
+
+if (typeof module !== 'undefined') module.exports = { novoJogo, novaPartida, minuto, fechaRodada, classificacao, escalaAuto, encaixa, salvaEscalacao, usaSalva, mudaFormacaoNoJogo, geraConvites, demiteTecnicos, completaCopa, copaAgora, partidasDaCopa, placarSomado, vaiAosPenaltis, fechaDiaDaCopa, cobranca, cantoSorteado, novaDisputa, bate, acabouDisputa, placarDosPenaltis, simulaPenaltis, idade, evolui, passaOAno, completaIdades, leJogador, recusaConvites, viraTemporada, elenco, posicao, valor, assume, numerosDaCarreira, podeComecar, estado:() => S, RODADAS };

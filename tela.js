@@ -3,18 +3,18 @@
 const $ = id => document.getElementById(id);
 const esc = t => String(t).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 const din = v => (v < 0 ? '-' : '') + 'R$ ' + (Math.abs(v) >= 1 ? Math.abs(v).toLocaleString('pt-BR', { minimumFractionDigits:1, maximumFractionDigits:1 }) + ' mi' : Math.round(Math.abs(v) * 1000) + ' mil');
-const CHAVE = 'dono-da-prancheta';
+const CHAVE = modoTeste ? 'dono-da-prancheta-teste' : 'dono-da-prancheta';
 const curto = n => n.length > 9 ? n.split(' ').pop() : n;
 let aba = 'visao', sel = null, aviso = '', recado = null, filtro = { pos:'', max:'', q:'' }, L = null, serieVista = '';
 // Todos os clubes do jogo, cada um com a série em que começa
-const TODOS = [...CLUBES.map(c => ({ ...c, serie:'A' })), ...CLUBES_B.map(c => ({ ...c, serie:'B' }))];
+const TODOS = [...CLUBES.map(c => ({ ...c, serie:'A' })), ...CLUBES_B.map(c => ({ ...c, serie:'B' })), ...CLUBES_LIB.map(c => ({ ...c, serie:'L', caixa:40 }))];
 const minhaSerie = () => S.clubes[S.meu].serie;
-const nomeSerie = s => 'Série ' + esc(s);
+const nomeSerie = s => s === 'L' ? 'Libertadores' : 'Série ' + esc(s);
 
 const guarda = () => { try { localStorage.setItem(CHAVE, JSON.stringify(S)); } catch (e) {} };
 const le = () => { try { return JSON.parse(localStorage.getItem(CHAVE)); } catch (e) { return null; } };
 // Todo jogo salvo entra por aqui, para completar o que versões antigas não tinham
-const abre = s => { S = s; completaIdades(TODOS); };
+const abre = s => { S = s; completaCopa(TODOS); completaIdades(TODOS); };
 const valido = s => s && s.v === 2 && s.clubes && s.jog && s.clubes[s.meu] && Array.isArray(s.jogos) && Array.isArray(s.titulares);
 
 // Camisa genérica nas cores do clube
@@ -108,18 +108,26 @@ const nomesEstilo = Object.fromEntries(Object.entries(ESTILOS).map(([k, v]) => [
 const alerta = prob => prob ? `<p class="aviso">${icone('alerta')}<span>${esc(prob)}</span><button data-a="resolve">Escolher quem entra</button></p>` : '';
 
 // ---------- Visão geral ----------
+// Próximo jogo da copa, no mesmo formato de jogoDaRodada
+function jogoDaCopa() {
+  const c = meuConfronto(), volta = c.jogos.length === 1, mandante = volta ? c.b : c.a, casa = mandante === S.meu, final = faseDaCopa() === 3;
+  const ida = volta ? c.jogos[0] : null, meus = ida && (c.a === S.meu ? ida : [ida[1], ida[0]]);
+  return { casa, adv:S.clubes[c.a === S.meu ? c.b : c.a], est:final ? 'campo neutro' : S.clubes[mandante].est, final, quando:`Libertadores, ${FASES[faseDaCopa()].toLowerCase()}${final ? '' : volta ? `, volta. Na ida: ${meus[0]} x ${meus[1]}` : ', ida'}` };
+}
+const rotuloJogar = () => copaAgora() ? 'Jogar a Libertadores' : 'Jogar a rodada';
+
 function telaVisao() {
-  const g = jogoDaRodada(S.rodada), c = S.clubes[S.meu], prob = problemasEscalacao(), cl = classificacao(), eu = posicao(S.meu) - 1;
+  const copa = copaAgora(), g = copa ? jogoDaCopa() : jogoDaRodada(S.rodada), c = S.clubes[S.meu], prob = problemasEscalacao(), cl = classificacao(), eu = posicao(S.meu) - 1;
   const [ca, cb] = g.casa ? [c, g.adv] : [g.adv, c];
-  const lado = x => `<div class="lado">${camisa(x)}<b>${esc(x.n)}</b><span class="mut">Força ${forca(x.id).toFixed(0)}${S.rodada ? `, ${posicao(x.id)}º lugar` : ''}</span><span class="forma">${S.tab[x.id].u.map(pilula).join('')}</span></div>`;
+  const lado = x => `<div class="lado">${camisa(x)}<b>${esc(x.n)}</b><span class="mut">Força ${forca(x.id).toFixed(0)}${S.rodada && x.serie !== 'L' ? `, ${posicao(x.id)}º lugar` : ''}</span><span class="forma">${S.tab[x.id].u.map(pilula).join('')}</span></div>`;
   const ultimos = Array.from({ length:S.rodada }, (_, r) => jogoDaRodada(r)).filter(x => x && x.v).slice(-5).reverse();
   const ini = limita(eu - 2, 0, cl.length - 5), js = elenco(S.meu);
   const fora = js.filter(j => j.les || j.susp), cansados = js.filter(j => S.titulares.includes(j.id) && j.en < 70).sort((a, b) => a.en - b.en);
   const giro = S.extrato.filter(x => x.r === S.rodada).reduce((s, x) => s + x.v, 0);
   return `${titulo('Visão geral')}
-  <section class="card proximo"><div class="cab"><h2>Próximo jogo</h2><span class="mut">Rodada ${S.rodada + 1}, ${g.casa ? 'em casa' : 'fora de casa'}, ${esc(g.est)}</span></div>
+  <section class="card proximo"><div class="cab"><h2>Próximo jogo</h2><span class="mut ${copa ? 'ouro' : ''}">${copa ? g.quando + (g.final ? '' : '. ') : `Rodada ${S.rodada + 1}, `}${g.final ? ', ' : copa ? (g.casa ? 'Em casa, ' : 'Fora de casa, ') : g.casa ? 'em casa, ' : 'fora de casa, '}${esc(g.est)}</span></div>
     <div class="duelo">${lado(ca)}<span class="versus">x</span>${lado(cb)}</div>${alerta(prob)}
-    <div class="row centro-x"><button class="go" data-a="jogar" ${prob ? 'disabled' : ''}>Jogar a rodada</button><button data-a="aba" data-v="time">Ajustar escalação</button></div></section>
+    <div class="row centro-x"><button class="go" data-a="jogar" ${prob ? 'disabled' : ''}>${rotuloJogar()}</button><button data-a="aba" data-v="time">Ajustar escalação</button></div></section>
   <div class="grade">
     ${card('Últimos resultados', ultimos.length ? ultimos.map(x => `<div class="lin">${pilula(x.v)}<span class="cresce">${esc(x.adv.n)} <span class="mut">${x.casa ? 'casa' : 'fora'}</span></span><b>${x.gf} x ${x.gc}</b></div>`).join('') : '<p class="mut">Os resultados aparecem depois da primeira rodada.</p>', irPara('calendario', 'Calendário'))}
     ${card('Classificação', cl.slice(ini, ini + 5).map((t, i) => `<div class="lin ${t.id === S.meu ? 'eu' : ''}"><b class="pos">${ini + i + 1}</b><span class="cresce">${esc(S.clubes[t.id].n)}</span><b>${t.p} pts</b></div>`).join(''), irPara('tabela', 'Tabela completa'))}
@@ -160,7 +168,7 @@ function telaTime() {
   if (sel !== null) js.sort((a, b) => ordem(a) - ordem(b) || grupo(a) - grupo(b) || naVaga(b) - naVaga(a));
   const dito = recado; recado = null; // aparece uma vez só, logo depois do clique
   const salva = S.salva && S.salva.formacao === S.formacao && String(S.salva.titulares) === String(S.titulares);
-  return `${titulo('Escalação', sel === null ? 'Toque numa camisa e depois no jogador que entra no lugar.' : `Agora escolha quem fica na vaga ${sel + 1} (${vs[sel]}).`, `<button class="go" data-a="jogar" ${prob ? 'disabled' : ''}>Jogar a rodada</button>`)}
+  return `${titulo('Escalação', sel === null ? 'Toque numa camisa e depois no jogador que entra no lugar.' : `Agora escolha quem fica na vaga ${sel + 1} (${vs[sel]}).`, `<button class="go" data-a="jogar" ${prob ? 'disabled' : ''}>${rotuloJogar()}</button>`)}
   ${alerta(prob)}${dito ? resumoDaEscalacao(dito) : ''}
   <div class="time"><section class="card"><div class="cab"><div class="row"><select id="formacao" aria-label="Formação">${Object.keys(FORMACOES).map(f => `<option ${f === S.formacao ? 'selected' : ''}>${f}</option>`).join('')}</select><button data-a="salvaTime" ${salva ? 'disabled' : ''}>${salva ? 'Escalação salva' : 'Salvar escalação'}</button>${S.salva && !salva ? '<button data-a="usaTime">Usar a salva</button>' : ''}<button data-a="auto">Escalar os melhores</button></div>${irPara('taticas', 'Táticas')}</div>
   <div class="campo solo">${LINHAS_CAMPO}${campo}</div></section>
@@ -182,10 +190,28 @@ function telaTaticas() {
 
 // ---------- Competições ----------
 const artilheiros = serie => Object.values(S.jog).filter(j => j.gols && S.clubes[j.clube].serie === serie).sort((a, b) => b.gols - a.gols);
+// Um confronto da chave: os dois clubes, os gols de cada jogo e quem passou
+function chave(c) {
+  const gols = i => c.jogos.map(j => j[i]).join(' + ') + (c.pen ? ` <small>(${c.pen[i]})</small>` : '');
+  const linha = (id, i) => `<div class="${c.passa === id ? 'passou' : c.passa ? 'caiu' : ''}">${camisa(S.clubes[id])}<span class="cresce">${esc(S.clubes[id].n)}</span><b>${gols(i)}</b></div>`;
+  return `<div class="chave ${[c.a, c.b].includes(S.meu) ? 'minha' : ''}">${linha(c.a, 0)}${linha(c.b, 1)}</div>`;
+}
+const abasCompeticoes = atual => `<div class="grupo-b">${botoes('serie', { A:'Série A', B:'Série B', L:'Libertadores' }, atual)}</div>`;
+function telaCopa() {
+  const l = S.lib;
+  if (!l) return `${titulo('Competições', 'Libertadores', abasCompeticoes('L'))}<section class="card"><p class="mut">A Libertadores começa na próxima temporada, com os ${VAGAS_LIB} primeiros da Série A.</p></section>`;
+  const dia = d => `depois da rodada ${DATAS_LIB[d]}`;
+  const quando = f => f === 3 ? `Jogo único, ${dia(6)}` : `Ida ${dia(f * 2)}, volta ${dia(f * 2 + 1)}`;
+  return `${titulo('Competições', `Libertadores ${+l.ano}, mata-mata em ida e volta. Pênaltis entre parênteses.`, abasCompeticoes('L'))}
+  ${l.campeao ? `<section class="card campeao">${camisa(S.clubes[l.campeao])}<div><span class="mut">Campeão da Libertadores ${+l.ano}</span><b>${esc(S.clubes[l.campeao].n)}</b></div></section>` : ''}
+  <div class="fases">${FASES.map((nome, f) => `<section><h2>${nome}</h2><p class="mut">${quando(f)}</p>${l.fases[f] ? l.fases[f].map(chave).join('') : '<p class="mut">A definir</p>'}</section>`).join('')}</div>`;
+}
+
 function telaTabela() {
+  if (serieVista === 'L') return telaCopa();
   const serie = serieVista || minhaSerie(), daqui = x => S.clubes[x[0]].serie === serie;
   const art = artilheiros(serie).slice(0, 10), ult = S.rodada ? S.res[S.rodada - 1].filter(daqui) : null;
-  return `${titulo('Competições', `Temporada ${+S.ano}, pontos corridos em ${RODADAS} rodadas`, `<div class="grupo-b">${botoes('serie', { A:'Série A', B:'Série B' }, serie)}</div>`)}
+  return `${titulo('Competições', `Temporada ${+S.ano}, pontos corridos em ${RODADAS} rodadas`, abasCompeticoes(serie))}
   <div class="tabela-lado"><section class="card"><div class="cab"><h2>Classificação</h2></div><table class="cla"><thead><tr><th class="l">#</th><th class="l">Clube</th><th>P</th><th>J</th><th>V</th><th class="so">E</th><th class="so">D</th><th class="so">GP</th><th class="so">GC</th><th>SG</th><th class="so">Últimos</th></tr></thead><tbody>${classificacao(serie).map((t, i) => `<tr class="${i < 4 ? 'g4' : i > 15 ? 'z4' : ''} ${t.id === S.meu ? 'eu' : ''}"><td class="l">${i + 1}</td><td class="l"><span class="clube">${camisa(S.clubes[t.id])}${esc(S.clubes[t.id].n)}</span></td><td><b>${t.p}</b></td><td>${t.j}</td><td>${t.v}</td><td class="so">${t.e}</td><td class="so">${t.d}</td><td class="so">${t.gp}</td><td class="so">${t.gc}</td><td>${t.sg}</td><td class="so"><span class="forma">${t.u.map(pilula).join('')}</span></td></tr>`).join('')}</tbody></table>
   <p class="mut legenda"><i class="g"></i>${serie === 'A' ? 'Libertadores' : 'Sobem para a Série A'} <i class="z"></i>${serie === 'A' ? 'Caem para a Série B' : 'Zona de demissão do técnico'}</p></section>
   <div class="pilha">${card(ult ? 'Resultados da rodada ' + S.rodada : 'Primeira rodada', (ult || S.jogos[0].filter(daqui).map(([a, b]) => [a, '', '', b])).map(([a, x, y, b]) => `<div class="jg ${[a, b].includes(S.meu) ? 'meu' : ''}"><span>${esc(S.clubes[a].n)}</span><b>${esc(x)} x ${esc(y)}</b><span>${esc(S.clubes[b].n)}</span></div>`).join(''))}
@@ -193,10 +219,15 @@ function telaTabela() {
 }
 
 // ---------- Calendário ----------
+function jogosNaCopa() {
+  const meus = S.lib ? S.lib.fases.map((f, i) => [i, f.find(c => c.a === S.meu || c.b === S.meu)]).filter(x => x[1]) : [];
+  return meus.length ? card('Libertadores', meus.map(([i, c]) => `<div class="lin"><span class="cresce">${FASES[i]} <span class="mut">${c.passa ? (c.passa === S.meu ? 'passou' : 'eliminado') : 'depois da rodada ' + DATAS_LIB[i * 2 + c.jogos.length]}</span></span></div>${chave(c)}`).join(''), '<button class="link" data-a="verCopa">Ver a chave</button>', 'solto') : '';
+}
+
 function telaCalendario() {
   const linha = r => { const g = jogoDaRodada(r); return `<div class="lin ${r === S.rodada ? 'eu' : ''}"><b class="pos">${r + 1}</b>${camisa(g.adv)}<span class="cresce">${esc(g.adv.n)} <span class="mut">${g.casa ? 'casa' : 'fora'}</span></span>${g.v ? `<b>${g.gf} x ${g.gc}</b>${pilula(g.v)}` : `<span class="mut">${r === S.rodada ? 'Próximo' : 'A jogar'}</span>`}</div>`; };
   const parte = (t, de) => card(t, Array.from({ length:RODADAS / 2 }, (_, i) => linha(de + i)).join(''));
-  return `${titulo('Calendário', `Os ${RODADAS} jogos do ${esc(S.clubes[S.meu].n)} na ${nomeSerie(minhaSerie())} ${+S.ano}. O placar mostra primeiro os seus gols.`)}<div class="meio-a-meio">${parte('Turno', 0)}${parte('Returno', RODADAS / 2)}</div>`;
+  return `${titulo('Calendário', `Os ${RODADAS} jogos do ${esc(S.clubes[S.meu].n)} na ${nomeSerie(minhaSerie())} ${+S.ano}. O placar mostra primeiro os seus gols.`)}${jogosNaCopa()}<div class="meio-a-meio">${parte('Turno', 0)}${parte('Returno', RODADAS / 2)}</div>`;
 }
 
 // ---------- Notícias: só fatos que o jogo já registrou ----------
@@ -220,6 +251,14 @@ function telaNoticias() {
       (u.subiram || []).map(id => S.jog[id]).filter(j => j && j.clube === S.meu).forEach(j => por('Base', 'elenco', `${j.n}, ${idade(j)} anos, sobe para o profissional`, promessa(j) ? 'A comissão técnica vê nele uma promessa.' : `Posição: ${j.pos}. Força ${j.f}.`));
       por('Título', 'tabela', `${S.clubes[u.campeaoA].n} foi o campeão brasileiro de ${u.ano}`);
     }
+  }
+  const lib = S.lib, nomeDe = id => S.clubes[id].n;
+  if (!S.rodada && S.ultima && S.ultima.campeaoLib) por('Libertadores', 'tabela', `${nomeDe(S.ultima.campeaoLib)} é o campeão da Libertadores de ${S.ultima.ano}`);
+  if (lib && lib.campeao && S.rodada < DATAS_LIB[6] + 3) por('Libertadores', 'tabela', `${nomeDe(lib.campeao)} conquista a Libertadores`);
+  else if (lib && !lib.campeao) {
+    const vez = confrontosDaVez(), meu = meuConfronto();
+    if (meu) por('Libertadores', 'tabela', `${c.n} enfrenta o ${nomeDe(meu.a === S.meu ? meu.b : meu.a)} pela Libertadores`, `${FASES[faseDaCopa()]}, depois da rodada ${DATAS_LIB[lib.dia]}.`);
+    else if (faseDaCopa() > 1) por('Libertadores', 'tabela', `${FASES[faseDaCopa()]} da Libertadores: ${vez.map(x => nomeDe(x.a) + ' x ' + nomeDe(x.b)).join(', ')}`);
   }
   const ps = S.tecnico.passagens[S.tecnico.passagens.length - 1];
   if (!(ps.v + ps.e + ps.d)) por('Técnico', 'elenco', `${S.tecnico.nome} é o novo técnico do ${c.n}`);
@@ -285,15 +324,16 @@ function negocia(id, msg = '') {
 
 // ---------- Rodada ao vivo ----------
 function comeca() {
-  const tab = classificacao(), ps = S.jogos[S.rodada].map(novaPartida), P = ps.find(p => p.a.clube === S.meu || p.b.clube === S.meu);
-  L = { ps, P, eu:P.a.clube === S.meu ? P.a : P.b, vel:180, pausa:false, timer:0, vaga:null, abertas:[], fim:false, resumo:null, tab, rodada:S.rodada + 1, novo:null }; // abertas: vagas de quem saiu machucado e ainda não foi substituído
+  const copa = copaAgora(), tab = classificacao(), ps = copa ? partidasDaCopa() : S.jogos[S.rodada].map(novaPartida), P = ps.find(p => p.a.clube === S.meu || p.b.clube === S.meu);
+  L = { ps, P, eu:P.a.clube === S.meu ? P.a : P.b, vel:180, pausa:false, timer:0, vaga:null, abertas:[], fim:false, resumo:null, copa, pen:null, tab, rodada:S.rodada + 1, novo:null }; // abertas: vagas de quem saiu machucado e ainda não foi substituído
   pintado.clear();
   $('vivo').hidden = false; $('vivo').scrollTop = 0; document.body.style.overflow = 'hidden';
   for (const [el, l] of [['ca', P.a], ['cb', P.b]]) $(el).innerHTML = camisa(S.clubes[l.clube]) + `<span>${esc(S.clubes[l.clube].n)}</span>`;
-  $('lances').innerHTML = '<p>Bola rolando em ' + esc(S.clubes[P.a.clube].est) + '.</p>';
-  $('outros').innerHTML = ps.map((p, i) => p === P || S.clubes[p.a.clube].serie !== minhaSerie() ? '' : `<div class="jg" id="jg${i}"><span>${esc(S.clubes[p.a.clube].n)}</span><b>0 x 0</b><span>${esc(S.clubes[p.b.clube].n)}</span></div>`).join('');
+  $('lances').innerHTML = '<p>Bola rolando em ' + esc(P.neutro ? 'campo neutro' : S.clubes[P.a.clube].est) + '.</p>';
+  $('outros').innerHTML = ps.map((p, i) => p === P || !copa && S.clubes[p.a.clube].serie !== minhaSerie() ? '' : `<div class="jg" id="jg${i}"><span>${esc(S.clubes[p.a.clube].n)}</span><b>0 x 0</b><span>${esc(S.clubes[p.b.clube].n)}</span></div>`).join('') || '<p class="mut">Hoje só tem a final.</p>';
   Som.apito('inicio'); vivo(); relogio();
 }
+function encerra() { L.fim = true; narra('Fim de jogo!', 'marco'); L.resumo = L.copa ? fechaDiaDaCopa(L.ps) : fechaRodada(L.ps); guarda(); }
 const relogio = () => { clearTimeout(L.timer); if (!L.pausa && !L.fim) L.timer = setTimeout(passo, L.vel); };
 const frases = {
   gol:n => sorteia([`GOL! ${n} manda pra rede!`, `GOL! ${n} não perdoa!`, `GOL! ${n} aparece livre e marca!`, `GOL! Golaço de ${n}!`]),
@@ -326,7 +366,11 @@ function passo() {
     }
   });
   if (L.P.min === 45) { para = true; narra('Intervalo. Hora de mexer, professor.', 'marco'); Som.apito('intervalo'); }
-  if (L.P.min >= 90) { L.fim = true; narra('Fim de jogo!', 'marco'); Som.apito('fim'); L.resumo = fechaRodada(L.ps); guarda(); }
+  if (L.P.min >= 90) {
+    Som.apito('fim');
+    if (L.copa && vaiAosPenaltis(L.P)) { para = true; comecaPenaltis(); }
+    else encerra();
+  }
   if (para) L.pausa = true;
   vivo(); relogio();
 }
@@ -336,7 +380,7 @@ const pintado = new Map();
 function pinta(id, chave, html) { const k = JSON.stringify(chave); if (pintado.get(id) !== k) { pintado.set(id, k); $(id).innerHTML = html(); } }
 
 function campoAoVivo() {
-  const { P } = L, mexer = L.pausa && !L.fim && L.eu.trocas < MAX_TROCAS, ys = [6.5, 18.5, 31, 43.5];
+  const { P } = L, mexer = L.pausa && !L.fim && !L.pen && L.eu.trocas < MAX_TROCAS, ys = [6.5, 18.5, 31, 43.5];
   const lado = (l, casa) => lugares(l.formacao).map(({ linha, x }, v) => {
     const j = S.jog[l.onze[v]], meu = l === L.eu, aberta = meu && L.abertas.includes(v);
     return noCampo({
@@ -352,25 +396,29 @@ function campoAoVivo() {
 function vivo() {
   const { P } = L, l = L.eu, pode = l.trocas < MAX_TROCAS, conta = (x, ...ts) => P.lances.filter(e => e.l === x && ts.includes(e.t)).length;
   $('pl').textContent = `${P.a.g} x ${P.b.g}`; $('tempo').firstChild.style.width = P.min / .9 + '%';
-  $('rel').textContent = L.fim ? 'Fim de jogo' : P.min === 45 && L.pausa ? 'Intervalo' : L.pausa ? `Parado aos ${P.min} minutos` : `${P.min} minutos`;
+  $('rel').textContent = L.fim ? 'Fim de jogo' : L.pen ? 'Pênaltis' : P.min === 45 && L.pausa ? 'Intervalo' : L.pausa ? `Parado aos ${P.min} minutos` : `${P.min} minutos`;
   $('rel').className = L.fim || L.pausa ? 'parado' : 'rolando';
-  const ctl = L.fim ? '<button class="go" data-a="sai">Continuar</button>' : `<button class="go" data-a="pausa">${L.pausa ? 'Seguir o jogo' : 'Pausar e mexer'}</button><div class="grupo-b">${botoes('vel', { 180:'Normal' }, String(L.vel))}${botoes('vel', { 50:'Rápido' }, String(L.vel))}</div><button data-a="som" class="so-icone" aria-pressed="${Som.ligado}" aria-label="Som da partida" title="${Som.ligado ? 'Desligar' : 'Ligar'} o som da partida">${icone(Som.ligado ? 'som' : 'mudo')}</button>`;
+  const ctl = L.fim ? '<button class="go" data-a="sai">Continuar</button>' : L.pen ? '<button data-a="simulaPen">Simular os pênaltis</button>' : `<button class="go" data-a="pausa">${L.pausa ? 'Seguir o jogo' : 'Pausar e mexer'}</button><div class="grupo-b">${botoes('vel', { 180:'Normal' }, String(L.vel))}${botoes('vel', { 50:'Rápido' }, String(L.vel))}</div><button data-a="som" class="so-icone" aria-pressed="${Som.ligado}" aria-label="Som da partida" title="${Som.ligado ? 'Desligar' : 'Ligar'} o som da partida">${icone(Som.ligado ? 'som' : 'mudo')}</button>`;
   if ($('ctl').dataset.h !== ctl) { $('ctl').innerHTML = ctl; $('ctl').dataset.h = ctl; }
 
   for (const [id, x] of [['ga', P.a], ['gb', P.b]]) pinta(id, [x.g], () => P.lances.filter(e => e.t === 'gol' && e.l === x).map(e => `<span>${esc(curto(S.jog[e.id].n))} ${e.min}'</span>`).join(''));
   const dados = [['Chances', 'gol', 'quase'], ['Amarelos', 'amarelo'], ['Vermelhos', 'vermelho']].map(([t, ...ts]) => [t, conta(P.a, ...ts), conta(P.b, ...ts)]).concat([['Trocas', P.a.trocas, P.b.trocas]]);
   pinta('numeros', dados, () => dados.map(([t, a, b]) => `<div class="cmp"><b>${a}</b><span>${t}</span><b>${b}</b></div>`).join(''));
-  $('estrategia').hidden = L.fim;
+  $('estrategia').hidden = L.fim || !!L.pen;
   pinta('estrategia', [l.estilo, l.formacao, L.pausa], () => `<h3>Estratégia</h3><div class="row"><select id="formacaoV" aria-label="Formação" ${L.pausa ? '' : 'disabled title="Pause o jogo para mudar a formação"'}>${Object.keys(FORMACOES).map(f => `<option ${f === l.formacao ? 'selected' : ''}>${f}</option>`).join('')}</select><div class="grupo-b">${botoes('estiloV', nomesEstilo, l.estilo)}</div></div>`);
   pinta('campoV', [l.formacao, P.a.onze, P.b.onze, P.a.amarelos, P.b.amarelos, L.abertas, L.pausa, L.vaga, L.fim, l.trocas], campoAoVivo);
   $('bancos').hidden = L.pausa || L.fim;
   pinta('bancos', [P.a.trocas, P.b.trocas], () => [P.a, P.b].map(x => `<div><h3>Banco: ${esc(S.clubes[x.clube].n)}</h3><div class="fichas">${banco(x).sort((a, b) => b.f - a.f).slice(0, 12).map(j => `<span><small>${esc(j.pos)}</small> ${esc(curto(j.n))} <b>${+j.f}</b></span>`).join('')}</div></div>`).join(''));
-  pinta('tabV', [L.fim], () => { const t = L.fim ? classificacao() : L.tab; return `<h3>${L.fim ? 'Classificação atual' : 'Classificação antes da rodada'}</h3><p class="mut">${nomeSerie(minhaSerie())} ${+S.ano}, rodada ${L.rodada} de ${RODADAS}</p><table class="cla"><thead><tr><th class="l">#</th><th class="l">Clube</th><th>P</th><th>SG</th></tr></thead><tbody>${t.map((x, i) => `<tr class="${i < 4 ? 'g4' : i > 15 ? 'z4' : ''} ${x.id === S.meu ? 'eu' : ''}"><td class="l">${i + 1}</td><td class="l">${esc(S.clubes[x.id].n)}</td><td><b>${x.p}</b></td><td>${x.sg}</td></tr>`).join('')}</tbody></table>`; });
+  if (L.copa) pinta('tabV', [L.fim], () => `<h3>Libertadores</h3><p class="mut">${FASES[S.lib.fases.findIndex(f => f.includes(P.copa))]}${P.neutro ? ', jogo único' : P.volta ? ', jogo de volta' : ', jogo de ida'}. ${L.fim ? 'Gols de cada jogo.' : 'Só os jogos já encerrados.'}</p>${L.ps.map(p => chave(p.copa)).join('')}`);
+  else pinta('tabV', [L.fim], () => { const t = L.fim ? classificacao() : L.tab; return `<h3>${L.fim ? 'Classificação atual' : 'Classificação antes da rodada'}</h3><p class="mut">${nomeSerie(minhaSerie())} ${+S.ano}, rodada ${L.rodada} de ${RODADAS}</p><table class="cla"><thead><tr><th class="l">#</th><th class="l">Clube</th><th>P</th><th>SG</th></tr></thead><tbody>${t.map((x, i) => `<tr class="${i < 4 ? 'g4' : i > 15 ? 'z4' : ''} ${x.id === S.meu ? 'eu' : ''}"><td class="l">${i + 1}</td><td class="l">${esc(S.clubes[x.id].n)}</td><td><b>${x.p}</b></td><td>${x.sg}</td></tr>`).join('')}</tbody></table>`; });
 
-  const m = $('mexe'); m.hidden = !(L.pausa || L.fim); m.className = 'card' + (L.fim ? ' fim' : '');
+  $('vivo').classList.toggle('em-penaltis', !!L.pen && !L.fim);
+  const m = $('mexe'); m.hidden = !(L.pausa || L.fim); m.className = 'card' + (L.fim ? ' fim' : L.pen ? ' pen' : '');
   if (L.fim) {
     const r = L.resumo;
-    m.innerHTML = `<h2 class="${{ V:'bom', E:'', D:'ruim' }[r.r]}">${{ V:'Vitória!', E:'Empate', D:'Derrota' }[r.r]}</h2><p>Você está em ${posicao(S.meu)}º lugar. ${r.publico ? r.publico.toLocaleString('pt-BR') + ' pagantes no estádio.' : ''}</p>${r.itens.map(t => `<div class="lin">${esc(t)}</div>`).join('')}`;
+    m.innerHTML = `<h2 class="${{ V:'bom', E:'', D:'ruim' }[r.r]}">${{ V:'Vitória!', E:'Empate', D:'Derrota' }[r.r]}</h2><p>${L.copa ? fraseDaCopa(r) : `Você está em ${posicao(S.meu)}º lugar.`} ${r.publico ? r.publico.toLocaleString('pt-BR') + ' pagantes no estádio.' : ''}</p>${r.itens.map(t => `<div class="lin">${esc(t)}</div>`).join('')}`;
+  } else if (L.pen) {
+    if (!$('cena')) { m.innerHTML = montaCena(); pintaPlacarPen(); $('vivo').scrollTop = 0; }
   } else if (L.pausa) {
     const quem = (j, pos) => `<small>${pos}</small> ${esc(j.n)} <b>${Math.round(rendeNaVaga(j, pos))}</b>`;
     const linhas = l.onze.map((id, i) => { const j = S.jog[id]; return j ? `<button data-a="sub" data-v="${i}" ${pode ? '' : 'disabled'}>${quem(j, l.vagas[i])}</button>` : pode && L.abertas.includes(i) ? `<button data-a="sub" data-v="${i}" class="aberta">${l.vagas[i]} vaga aberta</button>` : ''; }).join('');
@@ -379,6 +427,189 @@ function vivo() {
     m.innerHTML = `<div class="cab"><h3>${escolhendo ? `Banco: quem entra ${sai ? 'no lugar de ' + esc(sai.n) : 'na vaga aberta'}?` : 'Substituições'}</h3><span class="mut">${pode ? `${l.trocas} de ${MAX_TROCAS} trocas` : 'Você já fez as 5 trocas.'}</span></div>${escolhendo ? '' : pode ? '<p class="mut">Escolha quem sai, aqui ou no campo.</p>' : ''}<div class="fichas">${escolhendo ? reservas() + '<button data-a="sub" data-v="" class="link">Voltar</button>' : linhas}</div>`;
   }
 }
+
+function fraseDaCopa(r) {
+  const [x, y] = placarSomado(L.P), meuA = L.eu === L.P.a, soma = L.P.volta ? ` Na soma dos dois jogos: ${meuA ? x : y} x ${meuA ? y : x}.` : '';
+  const pen = L.pen ? placarDosPenaltis(L.pen, L.P) : null, nosPen = pen ? ` Nos pênaltis: ${meuA ? pen[0] : pen[1]} x ${meuA ? pen[1] : pen[0]}.` : '';
+  return (r.campeao ? '<b class="ouro">Você é campeão da Libertadores!</b>' : r.passou === true ? '<b class="bom">Classificado para a próxima fase!</b>' : r.passou === false ? '<b class="ruim">Eliminado da Libertadores.</b>' : 'A vaga será decidida no jogo de volta.') + soma + nosPen;
+}
+
+// ---------- Pênaltis: a cena ----------
+// Cada cobrança passa por: escolha (5 segundos) > corrida > chute > resultado. L.cena guarda em que ponto está
+const SEGUNDOS = 5, TEMPO_CENA = { corrida:750, chute:650, resultado:2200 };
+// Onde fica cada canto na cena, em % da largura e da altura
+const ALVOS = { ea:[31, 25], eb:[31, 48], m:[50, 36], da:[69, 25], db:[69, 48] };
+
+// Um desenho só para os dois: o goleiro está de frente, com luvas; o batedor, de costas, com o número
+const PELE = '#b98563', CABELO = '#221710';
+const claro = cor => { const n = parseInt(cor.slice(1), 16); return (n >> 16) * .3 + (n >> 8 & 255) * .59 + (n & 255) * .11 > 150; };
+function silhueta(cor, calcao, numero = '') {
+  const perna = (lado, x) => `<g class="perna ${lado}"><path d="M${40 + x * 5} 70 ${40 + x * 8} 92" stroke="${PELE}"/><path d="M${40 + x * 8} 92 ${40 + x * 9} 110" stroke="${cor}"/><path d="M${40 + x * 9} 114h${x * 4}" stroke="#f2f5f3" stroke-width="5"/></g>`;
+  const braco = (lado, x) => `<g class="braco ${lado}"><path d="M${40 + x * 21} 43 ${40 + x * 27} 53" stroke="${numero ? PELE : cor}" stroke-width="6"/><path d="M${40 + x * 13} 31 ${40 + x * 21} 43" stroke="${cor}" stroke-width="8"/><circle cx="${40 + x * 28}" cy="55" r="${numero ? 3.2 : 5}" fill="${numero ? PELE : '#f2f5f3'}"/></g>`;
+  return `<svg viewBox="0 0 80 120" aria-hidden="true">${perna('e', -1)}${perna('d', 1)}${braco('e', -1)}${braco('d', 1)}
+  <path d="M40 16v10" stroke="${PELE}"/><path d="M28 58h24l3 21H42l-2-8-2 8H25z" fill="${calcao}"/>
+  <path d="M27 27q13-5 26 0l3 7-4 28H28l-4-28z" fill="${cor}"/><path d="M46 25l7 2 3 7-4 28h-8z" fill="#0002"/>
+  <ellipse cx="40" cy="12" rx="6.8" ry="8.4" fill="${numero ? CABELO : PELE}"/>${numero ? `<text x="40" y="49" text-anchor="middle" font-size="15" font-weight="700" fill="${claro(cor) ? '#16201b' : '#fff'}">${numero}</text>` : `<path d="M33 12q-1-10 7-10t7 10q-2-5-7-5t-7 5z" fill="${CABELO}"/>`}</svg>`;
+}
+
+// Estádio à noite: refletores, torcida nas cores dos dois clubes (mandante à esquerda) e placas atrás do gol
+function desenhaEstadio(casa, fora) {
+  const cores = [casa.c[0], casa.c[1], fora.c[0], fora.c[1], '#8fa39a'], grupos = cores.map(() => '');
+  for (let fila = 0; fila < 13; fila++) for (let x = (fila % 2) * 1.3; x < 200; x += 2.6) {
+    const sorte = Math.random();
+    if (sorte < .12 || Math.abs(x % 40 - 20) < 1.4) continue; // cadeira vazia ou escada
+    const lado = x + (Math.random() - .5) * 24 < 100 ? 0 : 2;
+    grupos[sorte > .72 ? 4 : lado + (sorte > .5)] += `M${x.toFixed(1)} ${(12 + fila * 3 + Math.random() * .7).toFixed(1)}h0`;
+  }
+  const refletor = x => `<circle cx="${x}" cy="6" r="26" fill="url(#luz-pen)"/><path d="M${x - 6} 5h12M${x - 6} 7.2h12" stroke="#f4fff9" stroke-width="1.3" stroke-dasharray="1.3 1.37"/>`;
+  const placa = (x, largura, cor, ...textos) => `<path d="M${x} 53h${largura}v7H${x}z" fill="${cor}"/>` + textos.map((texto, i) => `<text x="${x + largura * (i + .5) / textos.length}" y="57.6" text-anchor="middle" font-size="2.9" font-weight="600" letter-spacing=".3" fill="#dfeee6" fill-opacity=".6">${texto}</text>`).join('');
+  return `<defs><radialGradient id="luz-pen"><stop offset="0" stop-color="#d9ffec" stop-opacity=".42"/><stop offset="1" stop-color="#d9ffec" stop-opacity="0"/></radialGradient>
+  <linearGradient id="grama-pen" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1f7048"/><stop offset="1" stop-color="#0d3d28"/></linearGradient>
+  <linearGradient id="noite-pen" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#06140f" stop-opacity=".85"/><stop offset=".45" stop-color="#06140f" stop-opacity=".3"/><stop offset="1" stop-color="#06140f" stop-opacity=".5"/></linearGradient></defs>
+  <path d="M0 0h200v60H0z" fill="#0a1d17"/><path d="M0 10h200v42H0z" fill="#10281f"/>
+  <g class="torcida">${grupos.map((d, i) => `<path d="${d}" stroke="${cores[i]}"/>`).join('')}</g>
+  <path d="M0 29.6h200v2H0z" fill="#0a1d17"/><path d="M0 0h200v52H0z" fill="url(#noite-pen)"/>${refletor(22)}${refletor(178)}
+  ${placa(0, 43, '#123a29', 'DONO DA PRANCHETA')}${placa(43.4, 113.2, '#16323d', 'LIBERTADORES', 'LIBERTADORES')}${placa(157, 43, '#123a29', 'DONO DA PRANCHETA')}
+  <path d="M0 60h200v40H0z" fill="url(#grama-pen)"/>`;
+}
+
+// Campo e gol num desenho de 200 x 100. A rede de trás é menor que a trave, e é isso que dá profundidade
+function desenhaGol() {
+  const fio = (x1, y1, x2, y2) => `M${x1} ${y1} ${x2} ${y2}`, conta = (n, f) => Array.from({ length:n + 1 }, (_, i) => f(i / n)).join('');
+  const fundo = conta(18, p => fio(52 + 96 * p, 20, 52 + 96 * p, 55)) + conta(7, p => fio(52, 20 + 35 * p, 148, 20 + 35 * p));
+  const teto = conta(18, p => fio(44 + 112 * p, 15, 52 + 96 * p, 20));
+  const lados = conta(7, p => fio(44, 15 + 45 * p, 52, 20 + 35 * p) + fio(156, 15 + 45 * p, 148, 20 + 35 * p)) + conta(2, p => fio(44 + 8 * p, 15 + 5 * p, 44 + 8 * p, 60 - 5 * p) + fio(156 - 8 * p, 15 + 5 * p, 156 - 8 * p, 60 - 5 * p));
+  return `<svg class="campo-pen" viewBox="0 0 200 100" aria-hidden="true">${desenhaEstadio(S.clubes[L.P.a.clube], S.clubes[L.P.b.clube])}
+  <path d="M0 60h200v7H0zM0 77h200v11H0z" fill="#ffffff0b"/>
+  <path d="M0 60h200M32 60 18 73h164L168 60" class="linha"/><ellipse cx="100" cy="88.5" rx="2.6" ry=".8" fill="#ffffff80"/>
+  <path class="rede" d="${fundo + teto + lados}"/><path class="trave" d="M44 60V15h112v45"/></svg>`;
+}
+// A bola: um gomo preto no centro, cinco na borda (cortados pelo círculo) e as costuras ligando um ao outro
+const BOLA = (() => {
+  const ponto = (raio, graus, x = 12, y = 12) => [x + raio * Math.cos(graus * Math.PI / 180), y + raio * Math.sin(graus * Math.PI / 180)];
+  const gomo = (x, y, giro) => 'M' + [0, 1, 2, 3, 4].map(k => ponto(3.6, giro + 72 * k, x, y).map(n => n.toFixed(2)).join(' ')).join('L') + 'z';
+  const linha = (a, b) => `M${a.map(n => n.toFixed(2)).join(' ')}L${b.map(n => n.toFixed(2)).join(' ')}`;
+  const voltas = [0, 1, 2, 3, 4].map(k => 72 * k - 90);
+  const gomos = gomo(12, 12, -90) + voltas.map(g => gomo(...ponto(10.6, g), g + 180)).join('');
+  const costuras = voltas.map(g => linha(ponto(3.6, g), ponto(7, g)) + linha(ponto(10.1, g + 20.4), ponto(10.1, g + 51.6))).join('');
+  return `<svg viewBox="0 0 24 24" aria-hidden="true"><defs><clipPath id="bola-corte"><circle cx="12" cy="12" r="11.5"/></clipPath><radialGradient id="bola-luz" cx=".36" cy=".3" r=".78"><stop offset=".35" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#04120c" stop-opacity=".6"/></radialGradient></defs>
+  <g clip-path="url(#bola-corte)"><circle cx="12" cy="12" r="11.5" fill="#fbfcfb"/><path d="${costuras}" stroke="#8d9893" stroke-width=".7"/><path d="${gomos}" fill="#18201c" stroke="#18201c" stroke-width=".5" stroke-linejoin="round"/><circle cx="12" cy="12" r="11.5" fill="url(#bola-luz)"/></g></svg>`;
+})();
+
+const minhaCobranca = () => L.pen.lados[L.pen.vez].l === L.eu;
+
+function comecaPenaltis() {
+  L.vaga = null; L.pen = novaDisputa(L.P); L.cena = { fase:'inicio' };
+  narra('Tudo igual na soma. A vaga vai para os pênaltis!', 'marco');
+}
+
+// Monta a cena uma vez só. Depois só mudam classes e posições, para as animações não recomeçarem
+function montaCena() {
+  return `<div class="placar-pen" id="placarPen"></div>
+  <div class="chamada" id="chamada"></div>
+  <div class="cena" id="cena">
+    ${desenhaGol()}
+    <i class="sombra" id="sombra"></i><div class="goleiro" id="goleiro"></div><div class="batedor" id="batedor"></div>
+    <div class="bola-pen" id="bolaPen">${BOLA}</div>
+    ${Object.entries(ALVOS).map(([k, [x, y]]) => `<button data-a="canto" data-v="${k}" class="mira" style="left:${x}%;top:${y}%" aria-label="${CANTOS[k]}"></button>`).join('')}
+    <div class="relogio" id="contagem" aria-hidden="true"></div>
+    <div class="grito" id="grito" role="status"></div>
+    <div class="convite-pen" id="convitePen"><b>Disputa de pênaltis</b><p>São 5 cobranças para cada lado. Você tem ${SEGUNDOS} segundos para escolher o canto, batendo ou defendendo.</p><button class="go" data-a="vaiPen">Começar</button></div>
+  </div>`;
+}
+
+function pintaPlacarPen() {
+  const D = L.pen, daVez = L.cena.fase === 'resultado' ? D.ultima.l : D.lados[D.vez].l, total = Math.max(5, ...D.lados.map(x => x.marcas.length));
+  // Na morte súbita aparecem só as 5 últimas cobranças
+  const lado = l => { const x = D.lados.find(y => y.l === l), c = S.clubes[l.clube]; return `<div class="${l === daVez && L.cena.fase !== 'inicio' ? 'vez' : ''}"><span class="time">${camisa(c)}${esc(c.n)}</span><span class="marcas" role="img" aria-label="${golsDe(x)} de ${x.marcas.length} convertidos">${Array.from({ length:5 }, (_, i) => { const n = total - 5 + i, m = x.marcas[n]; return `<i class="${m === undefined ? n === x.marcas.length && L.cena.fase === 'escolha' ? 'agora' : '' : m ? 'fez' : 'perdeu'}">${m === undefined ? n + 1 : m ? '✓' : '✕'}</i>`; }).join('')}</span></div>`; };
+  const [ga, gb] = placarDosPenaltis(D, L.P);
+  $('placarPen').innerHTML = `${lado(L.P.a)}<b class="soma">${ga} <i>–</i> ${gb}</b>${lado(L.P.b)}`;
+}
+
+function pintaChamada() {
+  const minha = minhaCobranca(), j = S.jog[L.batedor], outro = batedoresLivres(L.pen.lados[L.pen.vez]).length > 1;
+  $('chamada').className = 'chamada ' + (minha ? 'ataca' : 'defende');
+  $('chamada').innerHTML = `<div><b>${minha ? 'Você bate' : 'Você defende'}</b><span>${minha ? 'Escolha o canto do chute' : 'Escolha para onde o goleiro pula'}</span></div><div class="quem"><span>Na bola: <b>${esc(j.n)}</b> ${+j.f}</span>${minha && outro ? '<button data-a="trocaBatedor">Trocar</button>' : ''}</div>`;
+}
+
+function pintaBatedor() {
+  const { l } = L.pen.lados[L.pen.vez], [cor, calcao] = S.clubes[l.clube].c;
+  $('batedor').innerHTML = silhueta(cor, calcao, l.onze.indexOf(L.batedor) + 1);
+}
+
+const poe = (id, x, y) => { $(id).style.left = x + '%'; $(id).style.top = y + '%'; };
+const depois = (ms, f) => { clearTimeout(L.timer); L.timer = setTimeout(f, ms); };
+
+// Prepara a próxima cobrança e liga a contagem
+function novaCobranca() {
+  const D = L.pen, lado = D.lados[D.vez], outro = D.lados[1 - D.vez];
+  L.cena = { fase:'escolha', resta:SEGUNDOS }; L.batedor = batedoresLivres(lado)[0];
+  $('goleiro').innerHTML = silhueta(outro.l === L.eu ? '#e5a53a' : '#7f9fb8', '#13211b');
+  pintaBatedor(); poe('batedor', 38, 92);
+  $('cena').className = 'cena parada ' + (lado.l === L.eu ? 'ataca' : 'defende');
+  poe('bolaPen', 50, 86);
+  $('goleiro').className = 'goleiro'; $('sombra').style.left = '50%'; $('grito').className = 'grito'; $('grito').textContent = ''; $('convitePen').hidden = true;
+  void $('cena').offsetWidth; $('cena').classList.remove('parada'); // volta ao lugar sem animar
+  pintaPlacarPen(); pintaChamada(); conta();
+}
+
+function conta() {
+  const r = $('contagem'), n = L.cena.resta;
+  r.textContent = n; r.className = 'relogio' + (n <= 2 ? ' acaba' : ''); void r.offsetWidth; r.classList.add('bate');
+  if (n <= 0) return bateNoCanto(cantoSorteado()); // não escolheu: vai para qualquer canto
+  Som.tique(n <= 2);
+  depois(1000, () => { L.cena.resta--; conta(); });
+}
+
+function bateNoCanto(canto) {
+  if (!L.pen || L.cena.fase !== 'escolha') return;
+  const minha = minhaCobranca();
+  L.cena = { fase:'corrida', minha };
+  $('cena').classList.add('valendo'); $('contagem').className = 'relogio';
+  document.querySelectorAll('.mira').forEach(b => { b.classList.remove('entrou-aqui'); b.classList.toggle('escolhida', b.dataset.v === canto); });
+  Som.apito('penalti'); poe('batedor', 46, 90);
+  depois(TEMPO_CENA.corrida, () => chuta(bate(L.pen, minha ? { batedor:L.batedor, bola:canto } : { batedor:L.batedor, pulo:canto })));
+}
+
+const ladoDe = x => x < 50 ? -1 : x > 50 ? 1 : 0;
+// Calcula até onde o goleiro voa e quanto o corpo gira. O salto em si é a animação "salto", no CSS
+function pulaGoleiro(u) {
+  const defendeu = u.r === 'defesa', comPe = defendeu && u.bola === 'm' && u.pulo !== 'm';
+  const canto = defendeu && !comPe ? u.bola : u.pulo, [x, y] = ALVOS[canto], lado = ladoDe(x), alto = canto[1] === 'a';
+  // Distância do meio do corpo até as luvas: é o que falta para a mão, e não a barriga, chegar no canto
+  let gx = x - lado * (alto ? 5.3 : 6.6), gy = y + (!lado ? 11.5 : alto ? 8.3 : 2.8);
+  if (comPe) { gx = 50 + lado * 6; gy = 41; } // caiu para o lado e salvou com a perna
+  else if (u.r === 'gol' && u.bola === u.pulo) { gx -= lado * 4; gy += 5; } // foi no canto certo, mas não alcançou
+  const g = $('goleiro'), giro = lado * (alto ? 52 : 78);
+  Object.entries({ x:gx + '%', y:gy + '%', giro:giro + 'deg', 'x-chao':gx + lado * 1.5 + '%', 'y-chao':(lado ? 56.5 : 47.5) + '%', 'giro-chao':lado * 86 + 'deg' }).forEach(([k, v]) => g.style.setProperty('--' + k, v));
+  g.className = 'goleiro pula ' + (lado < 0 ? 'pra-esq' : lado > 0 ? 'pra-dir' : 'reto');
+  $('sombra').style.left = gx + '%';
+}
+
+function chuta(u) {
+  L.cena.fase = 'chute'; $('cena').classList.add('chutou'); Som.chute();
+  const [bx, by] = ALVOS[u.bola];
+  pulaGoleiro(u);
+  poe('bolaPen', bx, by);
+  document.querySelectorAll('.mira').forEach(b => b.classList.toggle('entrou-aqui', u.r === 'gol' && b.dataset.v === u.bola));
+  depois(TEMPO_CENA.chute, () => mostraResultado(u));
+}
+
+function mostraResultado(u) {
+  L.cena.fase = 'resultado';
+  const gol = u.r === 'gol', bom = gol === (u.l === L.eu), n = S.jog[u.id].n;
+  $('cena').classList.add(gol ? 'balanca' : u.r);
+  if (u.r === 'defesa') poe('bolaPen', ALVOS[u.bola][0] < 50 ? 18 : 82, 74); // rebate para o lado
+  $('grito').className = 'grito aparece ' + (bom ? 'bom' : 'ruim');
+  $('grito').innerHTML = `<b>${{ gol:'GOL!', defesa:'DEFENDEU!' }[u.r]}</b>`;
+  const lugar = c => `<b>${CANTOS[c].toLowerCase()}</b>`;
+  $('chamada').innerHTML = `<div><b>${esc(n)}</b><span>Chutou: ${lugar(u.bola)}. Goleiro: ${lugar(u.pulo)}.</span></div>`;
+  narra(`Pênalti: ${n} ${{ gol:'marca!', defesa:'bate e o goleiro defende!' }[u.r]}`, gol ? 'gol' : 'quase');
+  if (bom) Som.gol(true); else Som.gol(false);
+  pintaPlacarPen();
+  depois(TEMPO_CENA.resultado, () => acabouDisputa(L.pen) ? terminaPenaltis() : novaCobranca());
+}
+function terminaPenaltis() { clearTimeout(L.timer); L.P.pen = placarDosPenaltis(L.pen, L.P); encerra(); vivo(); }
 
 function mostraConvites() {
   const meu = S.clubes[S.meu], dois = S.convites.length > 1, demitiu = id => (S.semTecnico || []).includes(id);
@@ -427,6 +658,15 @@ const acoes = {
   mais() { dialogo(`<h2>Mais</h2><div class="mais-lista">${Object.keys(MENU).filter(k => !NO_CELULAR.includes(k)).map(k => `<button data-a="aba" data-v="${k}" class="${aba === k ? 'on' : ''}">${icone(k)}${MENU[k]}</button>`).join('')}</div><button data-a="fecha">Fechar</button>`); },
   formacao(v) { mudaFormacao(v); },
   serie(v) { serieVista = v; desenha(); },
+  verCopa() { aba = 'tabela'; serieVista = 'L'; desenha(); scrollTo(0, 0); },
+  canto(v) { bateNoCanto(v); },
+  vaiPen() { novaCobranca(); },
+  trocaBatedor() {
+    if (L.cena.fase !== 'escolha') return;
+    const fila = batedoresLivres(L.pen.lados[L.pen.vez]); L.batedor = fila[(fila.indexOf(L.batedor) + 1) % fila.length];
+    pintaBatedor(); pintaChamada();
+  },
+  simulaPen() { clearTimeout(L.timer); simulaPenaltis(L.P, L.pen); terminaPenaltis(); },
   vaga(v) { v = +v; if (sel !== null && sel !== v) { [S.titulares[sel], S.titulares[v]] = [S.titulares[v], S.titulares[sel]]; sel = null; } else sel = sel === v ? null : v; desenha(); },
   jogador(v) {
     v = +v; const i = S.titulares.indexOf(v);
@@ -487,5 +727,18 @@ document.addEventListener('input', e => {
 const hot = window.claude && window.claude.hot;
 if (hot && hot.snapshot) hot.snapshot(() => ({ S:S && !L ? S : le(), aba, dentro:!$('jogo').hidden }));
 const inicia = d => { if (d && d.dentro && valido(d.S)) { abre(d.S); aba = d.aba || 'visao'; desenha(); fimDeFase(); } else capa(); };
-if (hot && hot.ready) hot.ready(inicia); else inicia(hot && hot.data);
+// ---------- Modo de teste (modo-teste.js) ----------
+function iniciaTeste() {
+  const barra = document.createElement('div'); barra.className = 'barra-teste';
+  barra.innerHTML = `<b>Modo de teste</b><span>Não mexe na sua carreira.</span>${Object.entries(TESTES).map(([k, t]) => `<a href="?teste=${k}" class="${k === modoTeste ? 'on' : ''}">${t}</a>`).join('')}<a href="?">Sair do teste</a>`;
+  document.body.prepend(barra);
+  preparaTeste(modoTeste, TODOS); aba = 'visao'; desenha();
+  if (modoTeste !== 'penaltis') return;
+  comeca(); clearTimeout(L.timer);
+  for (let i = 0; i < 90; i++) L.ps.filter(p => p !== L.P).forEach(minuto);
+  L.ps.forEach((p, i) => { const d = $('jg' + i); if (d) d.querySelector('b').textContent = `${p.a.g} x ${p.b.g}`; });
+  L.P.min = 90; L.pausa = true; comecaPenaltis(); vivo();
+}
+if (modoTeste) iniciaTeste();
+else if (hot && hot.ready) hot.ready(inicia); else inicia(hot && hot.data);
 }
