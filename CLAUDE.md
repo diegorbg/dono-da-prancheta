@@ -21,7 +21,7 @@ Rode depois de qualquer mudança em `motor.js` ou `elencos.js`. O teste não cob
 - `tela.js`: interface e cliques, sem regras do jogo
 - `index.html`: estrutura; carrega os scripts na ordem elencos, elencos-b, elencos-lib, selecoes, motor, som, modo-teste, tela
 - `estilo.css`: todo o visual. Cores e espaços são variáveis no topo; em `tela.js`, `style=""` só para valor calculado
-- `modo-teste.js`: `?teste=oitavas`, `penaltis`, `final` ou `campeao` (a festa do título) abre a Libertadores direto, `selecao`, o convite para a Copa, e `copa`, a própria Copa, sem tocar no jogo salvo
+- `modo-teste.js`: `?teste=oitavas`, `penaltis`, `final` ou `campeao` (a festa do título) abre a Libertadores direto, `selecao`, o convite para a Copa, e `copa` ou `finalcopa`, a própria Copa, sem tocar no jogo salvo
 - `som.js`: vinheta de gol e apito do juiz, feitos pelo navegador, sem arquivos
 - `teste.js`: simula temporadas no terminal
 

@@ -580,13 +580,15 @@ function viraTemporada() {
   S.campanhaFechada = false;
   while (S.lib && !S.lib.campeao) simulaDiaDaCopa();
   trocaDeSerie();
-  S.selecao = null; S.convitesSel = []; // cada convite vale para uma Copa
+  S.selecao = null; S.convitesSel = []; S.posCopa = null; // cada convite vale para uma Copa
   S.ano++; passaOAno(); iniciaTemporada();
 }
 const vagasDeEmprego = () => Object.keys(S.clubes).filter(c => c !== S.meu && S.clubes[c].serie !== 'L').sort((a, b) => forca(a) - forca(b)).slice(0, 8).sort(() => Math.random() - .5).slice(0, 3);
 function assume(id) {
   const fim = S.rodada >= RODADAS;
-  if (fim) fechaCampanha(); // antes de trocar S.meu, para valer o clube antigo
+  if (fim && !S.campanhaFechada) fechaCampanha(); // antes de trocar S.meu, para valer o clube antigo
+  // Foi demitido, arrumou clube e trocou de novo depois da Copa: a passagem que nem começou não conta
+  const p = passagemAtual(); if (p.ano > S.ano && !(p.v + p.e + p.d)) S.tecnico.passagens.pop();
   S.meu = id; S.conf = 50; S.fim = fim ? 'temporada' : null; S.convites = []; S.espera = ESPERA_CONVITE; S.propostas = []; S.recusas = {}; S.extrato = [];
   S.meta = metaDe(id);
   S.titulares = escalaAuto(id, S.formacao); S.salva = null;
@@ -636,18 +638,26 @@ function placarSomado(P) {
 }
 const vaiAosPenaltis = P => P.decide && placarSomado(P)[0] === placarSomado(P)[1];
 
+// Guarda o placar no confronto e, se for o jogo que decide, quem passa
+function registraConfronto(P) {
+  const c = P.copa;
+  if (P.decide) {
+    let [x, y] = placarSomado(P);
+    if (x === y) { const pen = P.pen || simulaPenaltis(P); c.pen = P.volta ? [pen[1], pen[0]] : pen; [x, y] = pen; }
+    c.passa = x > y ? P.a.clube : P.b.clube;
+  }
+  c.jogos.push(P.volta ? [P.b.g, P.a.g] : [P.a.g, P.b.g]);
+}
+// O vencedor do jogo 0 pega o do jogo 1, o do 2 pega o do 3, e assim por diante
+const proximaFase = passam => Array.from({ length:passam.length / 2 }, (_, i) => confronto(mistura([passam[i * 2], passam[i * 2 + 1]])));
+
 function fechaDiaDaCopa(partidas) {
   const resumo = { itens:[] }, fase = faseDaCopa();
   for (const P of partidas) {
     const c = P.copa, lados = [P.a, P.b];
     lados.flatMap(l => elenco(l.clube)).forEach(j => { if (j.susp) j.susp--; });
     lados.forEach(contaElenco);
-    if (P.decide) {
-      let [x, y] = placarSomado(P);
-      if (x === y) { const pen = P.pen || simulaPenaltis(P); c.pen = P.volta ? [pen[1], pen[0]] : pen; [x, y] = pen; }
-      c.passa = x > y ? P.a.clube : P.b.clube;
-    }
-    c.jogos.push(P.volta ? [P.b.g, P.a.g] : [P.a.g, P.b.g]);
+    registraConfronto(P);
     const eu = lados.find(l => l.clube === S.meu);
     if (!eu) continue;
     resumo.r = resultado(eu, lados.find(l => l !== eu));
@@ -664,7 +674,7 @@ function fechaDiaDaCopa(partidas) {
       S.lib.campeao = passam[0];
       if (meu) { S.titulos.push({ ano:S.ano, serie:'L' }); passagemAtual().titulos.push(S.ano); lanca('Campeão da Libertadores', PREMIO_LIB); S.conf += 15; resumo.campeao = true; }
     } else {
-      S.lib.fases.push(Array.from({ length:passam.length / 2 }, (_, i) => confronto(mistura([passam[i * 2], passam[i * 2 + 1]]))));
+      S.lib.fases.push(proximaFase(passam));
       if (meu) lanca('Libertadores: ' + FASES[fase + 1], PREMIO_FASE[fase + 1]);
     }
   }
@@ -697,6 +707,7 @@ function completaCopa(clubes) {
 const DO_MUNDO = ['clubes', 'jog', 'meu', 'titulares', 'formacao', 'estilo', 'salva', 'fim'];
 const JOGOS_DO_GRUPO = [[[0, 1], [2, 3]], [[0, 2], [3, 1]], [[3, 0], [1, 2]]]; // quem pega quem em cada um dos 3 dias
 const MELHORES_TERCEIROS = 8;
+const FASES_COPA = ['16 avos de final', ...FASES];
 const noMundial = () => !!S.mundial;
 function trocaDeMundo() { for (const k of DO_MUNDO) [S[k], S.mundial.outro[k]] = [S.mundial.outro[k], S[k]]; }
 
@@ -709,14 +720,31 @@ function comecaMundial() {
   // Sorteio: 4 potes por força, e cada grupo recebe uma seleção de cada pote
   const ordem = Object.keys(clubes).sort((a, b) => forcaDaSelecao(b) - forcaDaSelecao(a)), potes = [0, 1, 2, 3].map(p => mistura(ordem.slice(p * 12, p * 12 + 12)));
   const grupos = Array.from({ length:12 }, (_, g) => potes.map(pote => pote[g]));
-  S.mundial = { ano:S.ano, jogos:[], grupos, outro:{ clubes, jog, meu:S.selecao, titulares:[], formacao:'4-3-3', estilo:'eq', salva:null, fim:null } };
+  S.mundial = { ano:S.ano, jogos:[], fases:[], campeao:null, grupos, outro:{ clubes, jog, meu:S.selecao, titulares:[], formacao:'4-3-3', estilo:'eq', salva:null, fim:null } };
   trocaDeMundo();
   S.titulares = escalaAuto(S.meu, S.formacao);
 }
 const grupoDe = id => S.mundial.grupos.find(g => g.includes(id));
 const diaDoMundial = () => S.mundial.jogos.length; // 0, 1 ou 2; com 3, a fase de grupos acabou
 
+// O confronto do técnico na fase atual do mata-mata, se ele ainda está na Copa
+const faseDoMundial = () => S.mundial.fases[S.mundial.fases.length - 1];
+const meuMataMata = () => S.mundial.fases.length ? faseDoMundial().find(c => [c.a, c.b].includes(S.meu)) : null;
+
+// 16 avos: 8 primeiros pegam os terceiros, 4 primeiros pegam segundos, e os outros segundos jogam entre si.
+// Sorteia de novo até ninguém repetir um adversário do próprio grupo
+function comecaMataMata() {
+  const tabelas = S.mundial.grupos.map(g => classificaGrupo(g).map(t => t.id)), terceiros = terceirosQuePassam();
+  let pares;
+  do {
+    const primeiros = mistura(tabelas.map(t => t[0])), segundos = mistura(tabelas.map(t => t[1])), resto = [...mistura(terceiros), ...segundos.splice(0, 4)];
+    pares = [...primeiros.map((id, i) => [id, resto[i]]), ...[0, 2, 4, 6].map(i => [segundos[i], segundos[i + 1]])];
+  } while (pares.some(([a, b]) => grupoDe(a) === grupoDe(b)));
+  S.mundial.fases = [mistura(pares).map(p => confronto(mistura(p)))];
+}
+
 function partidasDoMundial() {
+  if (S.mundial.fases.length) return faseDoMundial().map(c => Object.assign(novaPartida([c.a, c.b]), { copa:c, volta:false, decide:true, neutro:true }));
   const meu = grupoDe(S.meu), grupos = [meu, ...S.mundial.grupos.filter(g => g !== meu)]; // o grupo do técnico vem primeiro
   return grupos.flatMap(g => JOGOS_DO_GRUPO[diaDoMundial()].map(([a, b]) => Object.assign(novaPartida([g[a], g[b]]), { neutro:true })));
 }
@@ -744,13 +772,61 @@ function fechaDiaDoMundial(partidas) {
     if (P.a.clube === S.meu) resumo.r = resultado(P.a, P.b);
     if (P.b.clube === S.meu) resumo.r = resultado(P.b, P.a);
   }
-  S.mundial.jogos.push(partidas.map(P => [P.a.clube, P.a.g, P.b.g, P.b.clube]));
   resumo.itens.push(...desfalques());
-  if (diaDoMundial() === JOGOS_DO_GRUPO.length) { S.fim = 'grupos'; resumo.passou = passaramDoGrupo().includes(S.meu); }
+  if (S.mundial.fases.length) {
+    partidas.forEach(registraConfronto);
+    const passam = faseDoMundial().map(c => c.passa);
+    resumo.passou = passam.includes(S.meu);
+    if (passam.length > 1) S.mundial.fases.push(proximaFase(passam));
+    else {
+      S.mundial.campeao = passam[0];
+      if (resumo.passou) { S.titulos.push({ ano:S.ano, serie:'M', selecao:S.clubes[S.meu].n }); resumo.campeao = true; }
+    }
+  } else {
+    S.mundial.jogos.push(partidas.map(P => [P.a.clube, P.a.g, P.b.g, P.b.clube]));
+    if (diaDoMundial() === JOGOS_DO_GRUPO.length) { comecaMataMata(); resumo.passou = !!meuMataMata(); }
+  }
+  if (S.mundial.campeao || resumo.passou === false) S.fim = 'copa'; // acabou para o técnico
+  if (S.fim) while (!S.mundial.campeao) simulaDiaDoMundial(); // o resto da Copa anda sozinho
   return resumo;
 }
-// Acabou a Copa para o técnico: o clube volta do jeito que estava, e começa a temporada seguinte
-function voltaAoClube() { trocaDeMundo(); S.mundial = null; viraTemporada(); }
+function simulaDiaDoMundial() {
+  const ps = partidasDoMundial();
+  for (let i = 0; i < 90; i++) ps.forEach(minuto);
+  return fechaDiaDoMundial(ps);
+}
+// Jogos salvos quando a Copa só tinha a fase de grupos
+function completaMundial() {
+  if (S.mundial.fases) return;
+  S.mundial.fases = []; S.mundial.campeao = null;
+  if (diaDoMundial() < JOGOS_DO_GRUPO.length) return;
+  comecaMataMata(); S.fim = meuMataMata() ? null : 'copa';
+  if (S.fim) while (!S.mundial.campeao) simulaDiaDoMundial();
+}
+
+// Até onde a seleção foi: 0 é cair no grupo, 1 é cair nos 16 avos... 5 é o vice e 6 o título
+const campanhaNaCopa = () => S.mundial.campeao === S.meu ? 6 : S.mundial.fases.filter(f => f.some(c => [c.a, c.b].includes(S.meu))).length;
+// O que se espera dela pela força: as 4 melhores na semifinal, as 8 nas quartas, as 16 nas oitavas e as 32 fora do grupo
+function esperadoNaCopa() {
+  const lugar = Object.values(S.clubes).filter(s => s.base > S.clubes[S.meu].base).length;
+  return lugar < 4 ? 4 : lugar < 8 ? 3 : lugar < 16 ? 2 : lugar < 32 ? 1 : 0;
+}
+// Clubes que chamam o técnico depois da Copa: foi além do esperado, os maiores; fez o esperado, os logo acima do clube dele
+function clubesDepoisDaCopa(saldo) {
+  if (saldo < 0) return [];
+  const caem = classificacao('A').slice(-SOBEM).map(t => t.id), maiores = daSerie('A').filter(id => id !== S.meu).sort((a, b) => forca(b) - forca(a)).slice(0, 5);
+  return mistura((saldo > 0 ? maiores : clubesInteressados()).filter(id => !caem.includes(id))).slice(0, 2);
+}
+// Acabou a Copa: o clube volta do jeito que estava. S.posCopa guarda a campanha enquanto o técnico decide o futuro
+function voltaAoClube() {
+  const foi = campanhaNaCopa(), saldo = foi === 6 ? 1 : foi - esperadoNaCopa(), copa = { ano:S.ano, selecao:S.clubes[S.meu].n, foi };
+  S.copas = [...(S.copas || []), copa];
+  trocaDeMundo(); S.mundial = null; S.selecao = null;
+  S.convites = clubesDepoisDaCopa(saldo);
+  if (S.convites.length) S.posCopa = { ...copa, saldo }; else viraTemporada();
+}
+// clube vazio é ficar onde está
+function decideDepoisDaCopa(clube) { if (clube) assume(clube); viraTemporada(); }
 
 // ---------- Pênaltis ----------
 const CANTOS = { ea:'Esquerda no alto', eb:'Esquerda embaixo', m:'Meio', da:'Direita no alto', db:'Direita embaixo' };
@@ -788,4 +864,4 @@ function bate(D, { batedor, bola = cantoSorteado(), pulo = cantoSorteado() } = {
 const placarDosPenaltis = (D, P) => [P.a, P.b].map(l => golsDe(D.lados.find(x => x.l === l)));
 function simulaPenaltis(P, D = novaDisputa(P)) { while (!acabouDisputa(D)) bate(D); return placarDosPenaltis(D, P); }
 
-if (typeof module !== 'undefined') module.exports = { novoJogo, novaPartida, minuto, fechaRodada, classificacao, escalaAuto, encaixa, salvaEscalacao, usaSalva, mudaFormacaoNoJogo, geraConvites, demiteTecnicos, completaCopa, copaAgora, partidasDaCopa, placarSomado, vaiAosPenaltis, fechaDiaDaCopa, cobranca, cantoSorteado, novaDisputa, bate, acabouDisputa, placarDosPenaltis, simulaPenaltis, idade, evolui, passaOAno, completaIdades, completaSelecoes, anoDeCopa, geraConvitesDaSelecao, aceitaSelecao, recusaSelecoes, elencoDaSelecao, convocados, tituloSemFesta, festeja, comecaMundial, noMundial, partidasDoMundial, classificaGrupo, passaramDoGrupo, fechaDiaDoMundial, voltaAoClube, trocaDeMundo, forcaDaSelecao, leJogador, recusaConvites, viraTemporada, elenco, posicao, valor, assume, numerosDaCarreira, podeComecar, estado:() => S, RODADAS };
+if (typeof module !== 'undefined') module.exports = { novoJogo, novaPartida, minuto, fechaRodada, classificacao, escalaAuto, encaixa, salvaEscalacao, usaSalva, mudaFormacaoNoJogo, geraConvites, demiteTecnicos, completaCopa, copaAgora, partidasDaCopa, placarSomado, vaiAosPenaltis, fechaDiaDaCopa, cobranca, cantoSorteado, novaDisputa, bate, acabouDisputa, placarDosPenaltis, simulaPenaltis, idade, evolui, passaOAno, completaIdades, completaSelecoes, anoDeCopa, geraConvitesDaSelecao, aceitaSelecao, recusaSelecoes, elencoDaSelecao, convocados, tituloSemFesta, festeja, comecaMundial, noMundial, partidasDoMundial, classificaGrupo, passaramDoGrupo, fechaDiaDoMundial, simulaDiaDoMundial, completaMundial, meuMataMata, campanhaNaCopa, esperadoNaCopa, voltaAoClube, decideDepoisDaCopa, trocaDeMundo, forcaDaSelecao, leJogador, recusaConvites, viraTemporada, elenco, posicao, valor, assume, numerosDaCarreira, podeComecar, estado:() => S, RODADAS };

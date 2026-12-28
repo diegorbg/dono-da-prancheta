@@ -1,7 +1,7 @@
 // MODO DE TESTE: abre o jogo direto num momento difícil de alcançar jogando.
-// Uso: index.html?teste=oitavas, ?teste=penaltis, ?teste=final, ?teste=campeao, ?teste=selecao ou ?teste=copa
+// Uso: index.html?teste=oitavas, ?teste=penaltis, ?teste=final, ?teste=campeao, ?teste=selecao, ?teste=copa ou ?teste=finalcopa
 // Usa outra chave no localStorage, então não mexe na carreira de verdade.
-const TESTES = { oitavas:'Oitavas', penaltis:'Pênaltis', final:'Final', campeao:'Festa do título', selecao:'Convite da seleção', copa:'Copa do Mundo' };
+const TESTES = { oitavas:'Oitavas', penaltis:'Pênaltis', final:'Final', campeao:'Festa do título', selecao:'Convite da seleção', copa:'Copa do Mundo', finalcopa:'Final da Copa' };
 const modoTeste = (t => TESTES[t] ? t : null)(new URLSearchParams(location.search).get('teste'));
 
 // Monta uma carreira pronta no Flamengo e simula a liga até o dia certo da Libertadores
@@ -10,7 +10,10 @@ function preparaTeste(tipo, clubes) {
   novoJogo(clubes, 'fla', 'Técnico de teste');
   completaSelecoes(SELECOES, clubes);
   if (tipo === 'selecao') return testaConvite(simula, RODADA_SELECAO);
-  if (tipo === 'copa') { testaConvite(simula, RODADAS); S.fim = 'temporada'; S.festas = ['A', 'B', 'L'].map(s => s + S.ano); return aceitaSelecao('BRA'); }
+  if (tipo === 'copa' || tipo === 'finalcopa') {
+    testaConvite(simula, RODADAS); S.fim = 'temporada'; S.festas = ['A', 'B', 'L'].map(s => s + S.ano); aceitaSelecao('BRA');
+    return tipo === 'finalcopa' ? testaFinalDaCopa(simula) : undefined;
+  }
   const alvo = { oitavas:0, penaltis:1, final:6, campeao:6 }[tipo];
   while (S.rodada < DATAS_LIB[alvo]) {
     S.conf = 60; S.titulares = escalaAuto(S.meu, S.formacao);
@@ -27,6 +30,17 @@ function preparaTeste(tipo, clubes) {
   }
   Object.values(S.jog).filter(j => j.clube === S.meu).forEach(j => { j.en = 100; j.susp = 0; j.les = 0; });
   S.conf = 60; S.convites = []; S.fim = null; S.titulares = escalaAuto(S.meu, S.formacao);
+}
+
+// Joga a Copa até a final: a seleção do teste ganha sempre por um gol, se não ganhar por mais
+function testaFinalDaCopa(simula) {
+  comecaMundial();
+  while (S.mundial.fases.length < 5) {
+    const ps = simula(partidasDoMundial()), { a, b } = ps.find(p => [p.a.clube, p.b.clube].includes(S.meu)), [eu, outro] = a.clube === S.meu ? [a, b] : [b, a];
+    eu.g = Math.max(eu.g, outro.g + 1); fechaDiaDoMundial(ps);
+    S.titulares = escalaAuto(S.meu, S.formacao);
+  }
+  elenco(S.meu).forEach(j => { j.en = 100; j.susp = 0; j.les = 0; }); S.titulares = escalaAuto(S.meu, S.formacao);
 }
 
 // Vai até a rodada 35 de 2030 e recebe o convite. ?teste=selecao&conf=60 mostra quem chama com 60 de confiança

@@ -9,14 +9,15 @@ let aba = 'visao', sel = null, aviso = '', recado = null, filtro = { pos:'', max
 // Todos os clubes do jogo, cada um com a série em que começa
 const TODOS = [...CLUBES.map(c => ({ ...c, serie:'A' })), ...CLUBES_B.map(c => ({ ...c, serie:'B' })), ...CLUBES_LIB.map(c => ({ ...c, serie:'L', caixa:40 }))];
 const minhaSerie = () => S.clubes[S.meu].serie;
-const nomeSerie = s => s === 'L' ? 'Libertadores' : 'Série ' + esc(s);
+const nomeSerie = s => s === 'L' ? 'Libertadores' : s === 'M' ? 'Copa do Mundo' : 'Série ' + esc(s);
 
 const guarda = () => { try { localStorage.setItem(CHAVE, JSON.stringify(S)); } catch (e) {} };
 const le = () => { try { return JSON.parse(localStorage.getItem(CHAVE)); } catch (e) { return null; } };
 // Todo jogo salvo entra por aqui, para completar o que versões antigas não tinham
 const abre = s => {
   S = s;
-  const copa = noMundial(); if (copa) trocaDeMundo(); // salvo no meio da Copa: completa o clube, não as seleções
+  const copa = noMundial(); if (copa) completaMundial();
+  if (copa) trocaDeMundo(); // salvo no meio da Copa: completa o clube, não as seleções
   completaCopa(TODOS); completaIdades(TODOS); completaSelecoes(SELECOES, TODOS);
   if (copa) trocaDeMundo();
 };
@@ -170,9 +171,13 @@ function telaElenco() {
 const LETRAS = 'ABCDEFGHIJKL', letraDoGrupo = g => LETRAS[S.mundial.grupos.indexOf(g)];
 const lugarNoGrupo = () => classificaGrupo(grupoDe(S.meu)).findIndex(t => t.id === S.meu) + 1;
 const jogoDoGrupo = () => Math.min(diaDoMundial() + 1, JOGOS_DO_GRUPO.length);
+const jogoDaVez = () => S.mundial.fases.length ? FASES_COPA[S.mundial.fases.length - 1] : `Grupo ${letraDoGrupo(grupoDe(S.meu))}, jogo ${jogoDoGrupo()} de ${JOGOS_DO_GRUPO.length}`;
+// Até onde a seleção foi, para o aviso do fim e o histórico
+const CAMPANHAS = ['Fase de grupos', ...FASES_COPA.slice(0, 4), 'Vice-campeão', 'Campeão'];
 function numerosDoMundial() {
-  const { clubes, meu } = S.mundial.outro;
-  return `<div class="so"><dt>Copa do Mundo</dt><dd>${+S.mundial.ano}</dd></div><div><dt>Grupo ${letraDoGrupo(grupoDe(S.meu))}</dt><dd>${diaDoMundial() ? lugarNoGrupo() + 'º lugar' : 'Estreia'}</dd></div><div><dt>Jogo</dt><dd>${jogoDoGrupo()} de ${JOGOS_DO_GRUPO.length}</dd></div><div><dt>Seu clube</dt><dd>${esc(clubes[meu].n)}</dd></div>`;
+  const { clubes, meu } = S.mundial.outro, mata = S.mundial.fases.length;
+  const fase = mata ? `<div><dt>Fase</dt><dd>${S.fim ? CAMPANHAS[campanhaNaCopa()] : FASES_COPA[mata - 1].replace(' de final', '')}</dd></div>` : `<div><dt>Grupo ${letraDoGrupo(grupoDe(S.meu))}</dt><dd>${diaDoMundial() ? lugarNoGrupo() + 'º lugar' : 'Estreia'}</dd></div>`;
+  return `<div class="so"><dt>Copa do Mundo</dt><dd>${+S.mundial.ano}</dd></div>${fase}<div><dt>Jogo</dt><dd>${S.fim ? 'Encerrada' : diaDoMundial() + mata + (mata ? 0 : 1) + ' de 8'}</dd></div><div><dt>Seu clube</dt><dd>${esc(clubes[meu].n)}</dd></div>`;
 }
 // Os 3 jogos do técnico no grupo: adversário e, se já foi, o placar
 function meusJogosNoGrupo() {
@@ -182,28 +187,45 @@ function meusJogosNoGrupo() {
     return { dia, adv:S.clubes[a === S.meu ? b : a], placar:r && (a === S.meu ? [r[1], r[2]] : [r[2], r[1]]) };
   });
 }
+// O mesmo no mata-mata; as fases a que ele ainda não chegou ficam vazias
+function meusMataMatas() {
+  return FASES_COPA.map((nome, f) => {
+    const k = S.mundial.fases[f] && S.mundial.fases[f].find(x => [x.a, x.b].includes(S.meu)); if (!k) return { nome };
+    const lado = v => v && (k.a === S.meu ? v : [v[1], v[0]]);
+    return { nome, adv:S.clubes[k.a === S.meu ? k.b : k.a], placar:lado(k.jogos[0]), pen:lado(k.pen) };
+  });
+}
 function caminhoNaCopa() {
-  const agora = diaDoMundial(), grupo = meusJogosNoGrupo().map(({ dia, adv, placar }) => `<li class="${dia === agora ? 'agora' : ''}"><small>Grupo, jogo ${dia + 1}</small>${camisa(adv)}<span>${esc(adv.n)}</span><b>${placar ? `${+placar[0]} x ${+placar[1]}` : dia === agora ? 'Agora' : 'A jogar'}</b></li>`);
-  const depois = ['16 avos de final', ...FASES].map(f => `<li class="falta"><small>${f}</small><span class="interroga">?</span><span>A definir</span></li>`);
-  return card('Seu caminho na Copa', `<ol class="caminho">${[...grupo, ...depois].join('')}</ol>`, '<span class="mut">8 jogos até o título</span>', 'solto');
+  const casas = [...meusJogosNoGrupo().map(j => ({ ...j, nome:`Grupo, jogo ${j.dia + 1}` })), ...meusMataMatas()], agora = S.fim ? -1 : casas.findIndex(j => !j.placar);
+  const casa = ({ nome, adv, placar, pen }, i) => adv
+    ? `<li class="${i === agora ? 'agora' : ''}"><small>${nome}</small>${camisa(adv)}<span>${esc(adv.n)}</span><b>${placar ? `${+placar[0]} x ${+placar[1]}` : i === agora ? 'Agora' : 'A jogar'}</b>${pen ? `<small class="ouro">${+pen[0]} x ${+pen[1]} pên.</small>` : ''}</li>`
+    : `<li class="falta"><small>${nome}</small><span class="interroga">?</span><span>A definir</span></li>`;
+  return card('Seu caminho na Copa', `<ol class="caminho">${casas.map(casa).join('')}</ol>`, '<span class="mut">8 jogos até o título</span>', 'solto');
 }
 // Tabela de um grupo. Verde passa direto; dourado é um dos melhores terceiros
 function tabelaDoGrupo(g, linhas = classificaGrupo(g), terceiros = diaDoMundial() ? terceirosQuePassam() : []) {
   return `<table class="grupo-copa"><thead><tr><th class="l">Grupo ${letraDoGrupo(g)}</th><th>P</th><th>J</th><th>SG</th><th>GP</th></tr></thead><tbody>${linhas.map((t, i) => `<tr class="${i < 2 ? 'passa' : terceiros.includes(t.id) ? 'terceiro' : ''} ${t.id === S.meu ? 'eu' : ''}"><td class="l"><span class="clube">${camisa(S.clubes[t.id])}${esc(S.clubes[t.id].n)}</span></td><td><b>${t.p}</b></td><td>${t.j}</td><td>${t.sg > 0 ? '+' : ''}${t.sg}</td><td>${t.gp}</td></tr>`).join('')}</tbody></table>`;
 }
 
+// No mata-mata: o jogo de onde sai o próximo adversário
+function quemVemDepois(meu) {
+  const fase = faseDoMundial(), outro = fase[fase.indexOf(meu) ^ 1];
+  return card(outro ? 'Se passar, você pega' : 'É a final!', outro ? `<p class="mut">Quem vencer este jogo:</p>${chave(outro)}` : '<p class="mut">Só falta este jogo para o título.</p>', irPara('tabela', 'Ver a chave'));
+}
+
 function telaSelecao() {
-  const eu = S.clubes[S.meu], { adv } = meusJogosNoGrupo()[diaDoMundial()], prob = problemasEscalacao(), g = grupoDe(S.meu), js = elenco(S.meu);
-  const forma = id => classificaGrupo(g).find(t => t.id === id).u.map(pilula).join('');
+  const eu = S.clubes[S.meu], mata = meuMataMata(), adv = mata ? S.clubes[mata.a === S.meu ? mata.b : mata.a] : meusJogosNoGrupo()[diaDoMundial()].adv, prob = problemasEscalacao(), g = grupoDe(S.meu), js = elenco(S.meu);
+  // Resultados do grupo e do mata-mata; quem passou nos pênaltis conta como vitória
+  const forma = id => [...classificaGrupo(grupoDe(id)).find(t => t.id === id).u, ...S.mundial.fases.flat().filter(c => c.passa === id).map(() => 'V')].slice(-5).map(pilula).join('');
   const lado = x => `<div class="lado">${camisa(x)}<b>${esc(x.n)}</b><span class="mut">Força ${+x.base}</span><span class="forma">${forma(x.id)}</span></div>`;
   const fora = js.filter(j => j.les || j.susp), destaques = [...js].sort((a, b) => b.f - a.f).slice(0, 5);
   return `${titulo(`Copa do Mundo ${+S.mundial.ano}`, 'Escale a seleção e jogue. O seu clube espera por você.')}
-  <section class="card proximo"><div class="cab"><h2>Próximo jogo</h2><span class="mut ouro">Grupo ${letraDoGrupo(g)}, jogo ${jogoDoGrupo()} de ${JOGOS_DO_GRUPO.length}, campo neutro</span></div>
+  <section class="card proximo"><div class="cab"><h2>Próximo jogo</h2><span class="mut ouro">${jogoDaVez()}, ${mata ? 'jogo único em ' : ''}campo neutro</span></div>
     <div class="duelo">${lado(eu)}<span class="versus">x</span>${lado(adv)}</div>${alerta(prob)}
     <div class="row centro-x"><button class="go" data-a="jogar" ${prob ? 'disabled' : ''}>${rotuloJogar()}</button><button data-a="aba" data-v="time">Ajustar escalação</button></div></section>
   ${caminhoNaCopa()}
   <div class="grade">
-    ${card('Seu grupo', tabelaDoGrupo(g), irPara('tabela', 'Ver os 12 grupos'))}
+    ${mata ? quemVemDepois(mata) : card('Seu grupo', tabelaDoGrupo(g), irPara('tabela', 'Ver os 12 grupos'))}
     ${card('Destaques', destaques.map(j => `<div class="lin"><span class="tag">${esc(j.pos)}</span><span class="cresce">${esc(j.n)}</span><b>${+j.f}</b></div>`).join(''), irPara('elenco', 'Ver os 26'))}
     ${card('Situação do elenco', fora.map(j => `<div class="lin"><span class="cresce">${esc(j.n)}</span>${status(j)}</div>`).join('') || '<p class="mut">Todos à disposição.</p>', irPara('time', 'Escalação'))}
   </div>`;
@@ -214,15 +236,29 @@ function telaConvocados(js) {
   <tbody>${js.map((j, i) => `<tr class="${i && js[i - 1].pos !== j.pos ? 'grupo' : ''}"><td class="l"><span class="tag">${esc(j.pos)}</span></td><td class="l"><span class="${S.titulares.includes(j.id) ? 'titular' : ''}">${esc(j.n)}</span></td><td>${idade(j)}</td><td><b>${+j.f}</b></td><td>${status(j)}</td><td>${+j.gols}</td></tr>`).join('')}</tbody></table></section>`;
 }
 function telaMundial() {
-  return `${titulo(`Copa do Mundo ${+S.mundial.ano}`, `Fase de grupos, ${diaDoMundial()} de ${JOGOS_DO_GRUPO.length} jogos disputados. Passam 32 das 48 seleções.`)}
-  ${S.fim ? '<p class="aviso"><span>A sua Copa acabou.</span><button class="go" data-a="voltaClube">Voltar ao clube</button></p>' : ''}
-  <p class="mut legenda acima"><i class="g"></i>Passam direto <i class="o"></i>${MELHORES_TERCEIROS} melhores terceiros</p>
+  const { fases, campeao, ano } = S.mundial, mata = fases.length && serieVista !== 'grupos';
+  const abas = fases.length ? `<div class="grupo-b">${botoes('serie', { grupos:'Grupos', mata:'Mata-mata' }, mata ? 'mata' : 'grupos')}</div>` : '';
+  const topo = titulo(`Copa do Mundo ${+ano}`, mata ? 'Mata-mata em jogo único. Pênaltis entre parênteses.' : `Fase de grupos, ${diaDoMundial()} de ${JOGOS_DO_GRUPO.length} jogos disputados. Passam 32 das 48 seleções.`, abas)
+    + (S.fim ? '<p class="aviso"><span>A sua Copa acabou.</span><button class="go" data-a="voltaClube">Voltar ao clube</button></p>' : '');
+  if (!mata) return `${topo}<p class="mut legenda acima"><i class="g"></i>Passam direto <i class="o"></i>${MELHORES_TERCEIROS} melhores terceiros</p>
   <div class="grupos">${S.mundial.grupos.map(g => `<section class="card ${g.includes(S.meu) ? 'meu-grupo' : ''}">${tabelaDoGrupo(g)}</section>`).join('')}</div>`;
+  // A chave vai das oitavas à final. Os 16 avos ficam em lista, senão a árvore teria 16 jogos de altura
+  const i = fases[0].findIndex(c => [c.a, c.b].includes(S.meu));
+  const arvore = chaveamento({ nomes:FASES, fases:fases.slice(1), quando:() => 'Jogo único', times:S.clubes, meu:S.meu, campeao, entrada:i < 0 ? -1 : i >> 1 });
+  const lista = `<div class="cab solto"><h2>16 avos de final</h2><span class="mut">Quem passa entra na chave das oitavas</span></div><div class="jogos-copa">${fases[0].map(c => chave(c)).join('')}</div>`;
+  return topo + (fases.length > 1 ? arvore + lista : lista + arvore);
 }
-function fimDosGrupos() {
-  const lugar = lugarNoGrupo(), passou = passaramDoGrupo().includes(S.meu), nome = esc(S.clubes[S.meu].n), clube = esc(S.mundial.outro.clubes[S.mundial.outro.meu].n);
-  const como = `${nome} terminou em <b>${lugar}º lugar</b> do Grupo ${letraDoGrupo(grupoDe(S.meu))}${lugar === 3 ? passou ? ', entre os 8 melhores terceiros' : ', fora dos 8 melhores terceiros' : ''}.`;
-  dialogo(`<h2>${passou ? 'Classificado para o mata-mata!' : 'Eliminado da Copa'}</h2><p>${como}</p>${passou ? '<p class="mut">O mata-mata da Copa ainda está em construção. Por enquanto, a sua Copa termina aqui.</p>' : ''}<div class="row"><button class="go" data-a="voltaClube">Voltar ao ${clube} e começar ${+S.ano + 1}</button><button data-a="verGrupos">Ver os grupos</button></div>`);
+function fimDaCopa() {
+  const foi = campanhaNaCopa(), lugar = lugarNoGrupo(), nome = esc(S.clubes[S.meu].n), { outro, campeao } = S.mundial, clube = esc(outro.clubes[outro.meu].n);
+  const como = foi === 6 ? `${nome} venceu a Copa do Mundo de ${+S.ano} com você no comando.` : foi === 5 ? `${nome} foi até a final e ficou com o vice.`
+    : foi ? `${nome} caiu nas ${FASES_COPA[foi - 1].toLowerCase()}.`.replace('nas semifinal', 'na semifinal').replace('nas 16', 'nos 16') : `${nome} terminou em ${lugar}º lugar do Grupo ${letraDoGrupo(grupoDe(S.meu))}${lugar === 3 ? ', fora dos 8 melhores terceiros' : ''}.`;
+  dialogo(`<h2>${foi === 6 ? 'Campeão do mundo!' : foi === 5 ? 'Vice-campeão do mundo' : 'Fim da sua Copa'}</h2><p>${como}</p>${foi === 6 ? '' : `<p>Título: <b>${esc(S.clubes[campeao].n)}</b>.</p>`}<div class="row"><button class="go" data-a="voltaClube">Voltar ao ${clube}</button><button data-a="verMundial">Ver a chave</button></div>`);
+}
+// Depois da Copa, uma boa campanha rende propostas de clubes para a temporada seguinte
+function mostraPropostasDaCopa() {
+  const meu = S.clubes[S.meu], { selecao, saldo, foi } = S.posCopa;
+  const opcao = id => { const c = S.clubes[id]; return `<button data-a="depoisDaCopa" data-v="${esc(id)}">${camisa(c)}<span><b>${esc(c.n)}</b><small>Série ${c.serie}, ${posicao(id)}º lugar em ${+S.ano}<br>Força ${forca(id).toFixed(0)}, caixa de ${din(c.caixa)}</small></span></button>`; };
+  dialogo(`<h2>${S.convites.length > 1 ? 'Dois clubes querem' : 'Um clube quer'} você</h2><p>Sua campanha na Copa (${esc(selecao)}, ${CAMPANHAS[foi].toLowerCase()}) ${saldo > 0 ? 'impressionou os grandes clubes' : 'chamou a atenção'}. Se aceitar, você começa ${+S.ano + 1} no clube novo.</p><div class="convites">${S.convites.map(opcao).join('')}</div><button data-a="depoisDaCopa" data-v="">Ficar no ${esc(meu.n)}</button>`);
 }
 
 // ---------- Escalação ----------
@@ -238,20 +274,20 @@ function resumoDaEscalacao({ entram, saem, cansados }) {
 function telaTime() {
   const c = S.clubes[S.meu], prob = problemasEscalacao(), vs = vagas(S.formacao), ys = [88, 64, 39, 14];
   const campo = lugares(S.formacao).map(({ linha, x }, v) => noCampo({ j:S.jog[S.titulares[v]], vaga:v, pos:vs[v], clube:c, x, y:ys[linha], acao:`data-a="vaga" data-v="${v}"`, cls:`${sel === v ? 'sel' : ''} ${S.jog[S.titulares[v]] && !apto(S.jog[S.titulares[v]]) ? 'fora-do-jogo' : ''}` })).join('');
-  const js = elenco(S.meu).sort((a, b) => POS.indexOf(a.pos) - POS.indexOf(b.pos) || b.f - a.f), naVaga = j => sel === null ? j.f : Math.round(rendeNaVaga(j, vs[sel]));
+  // Na lista só ficam os reservas: os titulares já estão no campo
+  const js = elenco(S.meu).filter(j => !S.titulares.includes(j.id)).sort((a, b) => POS.indexOf(a.pos) - POS.indexOf(b.pos) || b.f - a.f), naVaga = j => sel === null ? j.f : Math.round(rendeNaVaga(j, vs[sel]));
   // Com uma vaga escolhida, a posição dela vem primeiro, depois as mais próximas no campo, e o goleiro por último.
-  // Dentro de cada posição: reservas que podem jogar, titulares e, no fim, machucados e suspensos
-  const grupo = j => S.titulares.includes(j.id) ? 1 : apto(j) ? 0 : 2;
+  // Dentro de cada posição, machucados e suspensos ficam no fim
   const daVaga = POS.indexOf(vs[sel]), ordem = j => { const p = POS.indexOf(j.pos); return p === daVaga ? 0 : p === 0 ? 9 : Math.abs(p - daVaga) - p / 10; };
-  if (sel !== null) js.sort((a, b) => ordem(a) - ordem(b) || grupo(a) - grupo(b) || naVaga(b) - naVaga(a));
+  if (sel !== null) js.sort((a, b) => ordem(a) - ordem(b) || apto(b) - apto(a) || naVaga(b) - naVaga(a));
   const dito = recado; recado = null; // aparece uma vez só, logo depois do clique
   const salva = S.salva && S.salva.formacao === S.formacao && String(S.salva.titulares) === String(S.titulares);
   return `${titulo('Escalação', sel === null ? 'Toque numa camisa e depois no jogador que entra no lugar.' : `Agora escolha quem fica na vaga ${sel + 1} (${vs[sel]}).`, `<button class="go" data-a="jogar" ${prob ? 'disabled' : ''}>${rotuloJogar()}</button>`)}
   ${alerta(prob)}${dito ? resumoDaEscalacao(dito) : ''}
   <div class="time"><section class="card"><div class="cab"><div class="row"><select id="formacao" aria-label="Formação">${Object.keys(FORMACOES).map(f => `<option ${f === S.formacao ? 'selected' : ''}>${f}</option>`).join('')}</select><button data-a="salvaTime" ${salva ? 'disabled' : ''}>${salva ? 'Escalação salva' : 'Salvar escalação'}</button>${S.salva && !salva ? '<button data-a="usaTime">Usar a salva</button>' : ''}<button data-a="auto">Escalar os melhores</button></div>${irPara('taticas', 'Táticas')}</div>
   <div class="campo solo">${LINHAS_CAMPO}${campo}</div></section>
-  <section class="card"><div class="cab"><h2>Jogadores</h2><span class="mut">${js.length} no elenco</span></div>
-  <table class="lista clica"><thead><tr><th class="l">Pos.</th><th class="l">Jogador</th><th>${sel === null ? 'Força' : 'Na vaga'}</th><th>Situação</th></tr></thead><tbody>${js.map((j, i) => { const v = S.titulares.indexOf(j.id); return `<tr data-a="jogador" data-v="${+j.id}" class="${i && js[i - 1].pos !== j.pos ? 'grupo' : ''} ${v >= 0 ? 't' : ''} ${sel !== null && v === sel ? 'sel' : ''}"><td class="l"><span class="tag">${esc(j.pos)}</span></td><td class="l"><button class="n">${esc(j.n)}</button>${v >= 0 ? ` <span class="mut">vaga ${v + 1}</span>` : ''}</td><td><b>${naVaga(j)}</b></td><td>${status(j)}</td></tr>`; }).join('')}</tbody></table></section></div>`;
+  <section class="card"><div class="cab"><h2>Reservas</h2><span class="mut">${js.length} no banco</span></div>
+  <table class="lista clica"><thead><tr><th class="l">Pos.</th><th class="l">Jogador</th><th>${sel === null ? 'Força' : 'Na vaga'}</th><th>Situação</th></tr></thead><tbody>${js.map((j, i) => `<tr data-a="jogador" data-v="${+j.id}" class="${i && js[i - 1].pos !== j.pos ? 'grupo' : ''}"><td class="l"><span class="tag">${esc(j.pos)}</span></td><td class="l"><button class="n">${esc(j.n)}</button></td><td><b>${naVaga(j)}</b></td><td>${status(j)}</td></tr>`).join('')}</tbody></table></section></div>`;
 }
 
 // ---------- Táticas ----------
@@ -277,13 +313,14 @@ function chave(c, times = S.clubes, meu = S.meu, cima = c.a) {
   return `<div class="chave ${[c.a, c.b].includes(meu) ? 'minha' : ''}">${(cima === c.b ? linhas.reverse() : linhas).join('')}</div>`;
 }
 // A árvore inteira. nomes: as fases, na ordem. fases: os confrontos já definidos de cada uma; o vencedor do
-// jogo i vai para o jogo i / 2 da fase seguinte. quando: a data de cada fase. A última fase é a final
-function chaveamento({ nomes, fases, quando, times, meu, campeao }) {
+// jogo i vai para o jogo i / 2 da fase seguinte. quando: a data de cada fase. A última fase é a final.
+// entrada: se a primeira fase ainda não saiu, em qual jogo dela o técnico pode entrar
+function chaveamento({ nomes, fases, quando, times, meu, campeao, entrada = -1 }) {
   const ultima = nomes.length - 1, tem = (c, id) => !!c && [c.a, c.b].includes(id);
   // Caminho do técnico: os jogos que fez e, se ainda está vivo, os que faltam até a final
   const caminho = [];
   for (let f = 0; f <= ultima; f++) {
-    const i = fases[f] ? fases[f].findIndex(c => tem(c, meu)) : f && caminho[f - 1] >= 0 ? caminho[f - 1] >> 1 : -1;
+    const i = fases[f] ? fases[f].findIndex(c => tem(c, meu)) : !f ? entrada : caminho[f - 1] >= 0 ? caminho[f - 1] >> 1 : -1;
     const antes = f && fases[f - 1] && fases[f - 1][caminho[f - 1]];
     caminho.push(antes && antes.passa && antes.passa !== meu ? -1 : i);
   }
@@ -299,7 +336,7 @@ function chaveamento({ nomes, fases, quando, times, meu, campeao }) {
     `<section class="${f === fases.length - 1 ? 'atual' : ''}"><h2>${nome}</h2><p class="mut">${quando(f)}</p><ol>${Array.from({ length:2 ** (ultima - f) }, (_, i) => no(f, i)).join('')}</ol></section>`).join('')}</div>`;
 }
 // Em tela estreita a árvore rola para o lado: já abre na fase atual
-const mostraFaseAtual = () => { const a = document.querySelector('.arvore'); if (a) a.scrollLeft = a.querySelector('.atual').offsetLeft - a.offsetLeft; };
+const mostraFaseAtual = () => { const a = document.querySelector('.arvore'), fase = a && a.querySelector('.atual'); if (fase) a.scrollLeft = fase.offsetLeft - a.offsetLeft; };
 const abasCompeticoes = atual => `<div class="grupo-b">${botoes('serie', { A:'Série A', B:'Série B', L:'Libertadores' }, atual)}</div>`;
 function telaCopa() {
   const l = S.lib;
@@ -386,7 +423,8 @@ function telaHistorico() {
   return `${titulo('Histórico da carreira')}
   <div class="grade duas">${card(esc(tec.nome), `<div class="numeros">${numero('Jogos', n.j)}${numero('Vitórias', n.v)}${numero('Empates', n.e)}${numero('Derrotas', n.d)}${numero('Aproveitamento', n.j ? n.aproveitamento + '%' : 'Sem jogos')}${numero('Títulos', S.titulos.length, S.titulos.length ? 'ouro' : '')}</div>
   <table class="cla"><thead><tr><th class="l">Clube</th><th>Desde</th><th>J</th><th>V</th><th>E</th><th>D</th><th>Títulos</th></tr></thead><tbody>${passagens}</tbody></table>`, '<button class="link" data-a="renomeia">Mudar nome</button>', 'inteiro')}
-  ${card('Títulos', S.titulos.length ? S.titulos.map(x => `<div class="lin"><span class="ouro">${icone('tabela')}</span><span class="cresce">Campeão da ${nomeSerie(x.serie)}</span><b>${+x.ano}</b></div>`).join('') : '<p class="mut">Nenhum título ainda. O primeiro aparece aqui.</p>')}
+  ${card('Títulos', S.titulos.length ? S.titulos.map(x => `<div class="lin"><span class="ouro">${icone('tabela')}</span><span class="cresce">Campeão da ${nomeSerie(x.serie)}${x.selecao ? ` <span class="mut">${esc(x.selecao)}</span>` : ''}</span><b>${+x.ano}</b></div>`).join('') : '<p class="mut">Nenhum título ainda. O primeiro aparece aqui.</p>')}
+  ${(S.copas || []).length ? card('Copas do Mundo', S.copas.map(x => `<div class="lin"><span class="cresce">${esc(x.selecao)} <span class="mut">${CAMPANHAS[x.foi]}</span></span><b>${+x.ano}</b></div>`).join('')) : ''}
   ${card(`Campanha de ${+S.ano}`, `<div class="numeros">${numero('Clube', esc(S.clubes[S.meu].n))}${numero('Posição', t.j ? posicao(S.meu) + 'º' : 'Estreia')}${numero('Aproveitamento', ap)}${numero('Vitórias', t.v)}${numero('Empates', t.e)}${numero('Derrotas', t.d)}${numero('Gols feitos', t.gp)}${numero('Gols sofridos', t.gc)}${numero('Saldo', t.gp - t.gc)}</div>`)}
   ${card('Jogo salvo', '<p class="mut">O progresso fica só neste navegador. Para levar a outro aparelho, copie o código.</p><div class="row"><button data-a="copia">Copiar código</button><button data-a="carrega">Carregar código</button><button data-a="novo">Começar outro jogo</button></div>', '', 'inteiro')}</div>`;
 }
@@ -471,7 +509,7 @@ function passo() {
   if (L.P.min === 45) { para = true; narra('Intervalo. Hora de mexer, professor.', 'marco'); Som.apito('intervalo'); }
   if (L.P.min >= 90) {
     Som.apito('fim');
-    if (L.copa && vaiAosPenaltis(L.P)) { para = true; comecaPenaltis(); }
+    if ((L.copa || L.mundial) && vaiAosPenaltis(L.P)) { para = true; comecaPenaltis(); }
     else encerra();
   }
   if (para) L.pausa = true;
@@ -512,7 +550,8 @@ function vivo() {
   pinta('campoV', [l.formacao, P.a.onze, P.b.onze, P.a.amarelos, P.b.amarelos, L.abertas, L.pausa, L.vaga, L.fim, l.trocas], campoAoVivo);
   $('bancos').hidden = L.pausa || L.fim;
   pinta('bancos', [P.a.trocas, P.b.trocas], () => [P.a, P.b].map(x => `<div><h3>Banco: ${esc(S.clubes[x.clube].n)}</h3><div class="fichas">${banco(x).sort((a, b) => b.f - a.f).slice(0, 12).map(j => `<span><small>${esc(j.pos)}</small> ${esc(curto(j.n))} <b>${+j.f}</b></span>`).join('')}</div></div>`).join(''));
-  if (L.mundial) {
+  if (L.mundial && P.copa) pinta('tabV', [L.fim], () => `<h3>${FASES_COPA[S.mundial.fases.findIndex(f => f.includes(P.copa))]}</h3><p class="mut">Jogo único. Empate vai para os pênaltis.</p>${L.ps.map(p => chave(p.copa)).join('')}`);
+  else if (L.mundial) {
     // Tabela do grupo ao vivo: conta os placares deste minuto como se o jogo acabasse agora
     const g = grupoDe(S.meu), agora = L.fim ? [] : L.ps.filter(p => g.includes(p.a.clube)).map(p => [p.a.clube, p.a.g, p.b.g, p.b.clube]);
     pinta('tabV', [L.fim, agora], () => `<h3>${L.fim ? 'Seu grupo' : 'Se acabasse agora'}</h3>${tabelaDoGrupo(g, classificaGrupo(g, agora), [])}`);
@@ -535,7 +574,10 @@ function vivo() {
   }
 }
 
-const fraseDoMundial = r => r.passou === undefined ? `${esc(S.clubes[S.meu].n)} está em ${lugarNoGrupo()}º lugar do grupo.` : r.passou ? '<b class="bom">Classificado para o mata-mata!</b>' : '<b class="ruim">Eliminado da Copa do Mundo.</b>';
+function fraseDoMundial(r) {
+  const pen = L.pen ? placarDosPenaltis(L.pen, L.P) : null, meuA = L.eu === L.P.a, nosPen = pen ? ` Nos pênaltis: ${meuA ? pen[0] : pen[1]} x ${meuA ? pen[1] : pen[0]}.` : '';
+  return (r.campeao ? '<b class="ouro">Você é campeão do mundo!</b>' : r.passou === undefined ? `${esc(S.clubes[S.meu].n)} está em ${lugarNoGrupo()}º lugar do grupo.` : r.passou ? `<b class="bom">Classificado para ${L.P.copa ? 'a próxima fase' : 'o mata-mata'}!</b>` : '<b class="ruim">Eliminado da Copa do Mundo.</b>') + nosPen;
+}
 function fraseDaCopa(r) {
   const [x, y] = placarSomado(L.P), meuA = L.eu === L.P.a, soma = L.P.volta ? ` Na soma dos dois jogos: ${meuA ? x : y} x ${meuA ? y : x}.` : '';
   const pen = L.pen ? placarDosPenaltis(L.pen, L.P) : null, nosPen = pen ? ` Nos pênaltis: ${meuA ? pen[0] : pen[1]} x ${meuA ? pen[1] : pen[0]}.` : '';
@@ -587,7 +629,7 @@ function desenhaGol() {
   const fundo = conta(18, p => fio(52 + 96 * p, 20, 52 + 96 * p, 55)) + conta(7, p => fio(52, 20 + 35 * p, 148, 20 + 35 * p));
   const teto = conta(18, p => fio(44 + 112 * p, 15, 52 + 96 * p, 20));
   const lados = conta(7, p => fio(44, 15 + 45 * p, 52, 20 + 35 * p) + fio(156, 15 + 45 * p, 148, 20 + 35 * p)) + conta(2, p => fio(44 + 8 * p, 15 + 5 * p, 44 + 8 * p, 60 - 5 * p) + fio(156 - 8 * p, 15 + 5 * p, 156 - 8 * p, 60 - 5 * p));
-  return `<svg class="campo-pen" viewBox="0 0 200 100" aria-hidden="true">${desenhaEstadio(S.clubes[L.P.a.clube], S.clubes[L.P.b.clube])}
+  return `<svg class="campo-pen" viewBox="0 0 200 100" aria-hidden="true">${desenhaEstadio(S.clubes[L.P.a.clube], S.clubes[L.P.b.clube], L.mundial ? 'COPA DO MUNDO' : 'LIBERTADORES')}
   <path d="M0 60h200v7H0zM0 77h200v11H0z" fill="#ffffff0b"/>
   <path d="M0 60h200M32 60 18 73h164L168 60" class="linha"/><ellipse cx="100" cy="88.5" rx="2.6" ry=".8" fill="#ffffff80"/>
   <path class="rede" d="${fundo + teto + lados}"/><path class="trave" d="M44 60V15h112v45"/></svg>`;
@@ -608,7 +650,7 @@ const minhaCobranca = () => L.pen.lados[L.pen.vez].l === L.eu;
 
 function comecaPenaltis() {
   L.vaga = null; L.pen = novaDisputa(L.P); L.cena = { fase:'inicio' };
-  narra('Tudo igual na soma. A vaga vai para os pênaltis!', 'marco');
+  narra(`Tudo igual${L.P.volta ? ' na soma' : ''}. A decisão vai para os pênaltis!`, 'marco');
 }
 
 // Monta a cena uma vez só. Depois só mudam classes e posições, para as animações não recomeçarem
@@ -753,7 +795,8 @@ function mostraFesta(t) {
 function fimDeFase() {
   const titulo = tituloSemFesta();
   if (titulo) return mostraFesta(titulo); // depois da festa, o "Continuar" volta para cá
-  if (noMundial()) return S.fim ? fimDosGrupos() : undefined;
+  if (noMundial()) return S.fim ? fimDaCopa() : undefined;
+  if (S.posCopa) return mostraPropostasDaCopa();
   if (!S.fim && S.convites && S.convites.length) return mostraConvites();
   if (!S.fim && S.convitesSel && S.convitesSel.length) return mostraConvitesDaSelecao();
   if (S.fim === 'demitido') {
@@ -791,7 +834,7 @@ const acoes = {
   renomeia() { dialogo(`<h2>Mudar nome</h2><label for="novo-nome">Seu nome de treinador</label><input id="novo-nome" maxlength="30" autocomplete="off" value="${esc(S.tecnico.nome)}"><div class="row"><button class="go" data-a="salvaNome">Salvar</button><button data-a="fecha">Cancelar</button></div>`); },
   salvaNome() { const nome = limpaNome($('novo-nome').value); if (!nome) return $('novo-nome').focus(); S.tecnico.nome = nome; $('dlg').close(); desenha(); },
   continuar() { abre(le()); desenha(); fimDeFase(); },
-  aba(v) { serieVista = ''; if ($('dlg').open) $('dlg').close(); aba = v; sel = null; aviso = ''; desenha(); scrollTo(0, 0); },
+  aba(v) { serieVista = ''; if ($('dlg').open) $('dlg').close(); aba = v; sel = null; aviso = ''; desenha(); mostraFaseAtual(); scrollTo(0, 0); },
   mais() { dialogo(`<h2>Mais</h2><div class="mais-lista">${Object.keys(MENU).filter(k => !NO_CELULAR.includes(k)).map(k => `<button data-a="aba" data-v="${k}" class="${aba === k ? 'on' : ''}">${icone(k)}${MENU[k]}</button>`).join('')}</div><button data-a="fecha">Fechar</button>`); },
   formacao(v) { mudaFormacao(v); },
   serie(v) { serieVista = v; desenha(); mostraFaseAtual(); },
@@ -805,11 +848,11 @@ const acoes = {
   },
   simulaPen() { clearTimeout(L.timer); simulaPenaltis(L.P, L.pen); terminaPenaltis(); },
   vaga(v) { v = +v; if (sel !== null && sel !== v) { [S.titulares[sel], S.titulares[v]] = [S.titulares[v], S.titulares[sel]]; sel = null; } else sel = sel === v ? null : v; desenha(); },
+  // Clique num reserva: entra na vaga escolhida ou, se nenhuma foi escolhida, na primeira vazia
   jogador(v) {
-    v = +v; const i = S.titulares.indexOf(v);
-    if (i < 0 && !apto(S.jog[v])) return; // machucado ou suspenso não entra
-    if (sel === null) { if (i >= 0) sel = i; else { const livre = S.titulares.findIndex(x => !x); if (livre >= 0) S.titulares[livre] = v; } }
-    else { if (i >= 0) S.titulares[i] = S.titulares[sel]; S.titulares[sel] = v; sel = null; }
+    if (!apto(S.jog[v])) return; // machucado ou suspenso não entra
+    const vaga = sel === null ? S.titulares.findIndex(x => !x) : sel;
+    if (vaga >= 0) { S.titulares[vaga] = +v; sel = null; }
     desenha();
   },
   resolve() { aba = 'time'; const i = S.titulares.findIndex(x => !S.jog[x] || !apto(S.jog[x])); sel = i < 0 ? null : i; desenha(); scrollTo(0, 0); },
@@ -839,8 +882,9 @@ const acoes = {
   obra() { ampliaEstadio(); desenha(); },
   fecha() { $('dlg').close(); },
   mundial() { $('dlg').close(); comecaMundial(); aba = 'visao'; sel = null; desenha(); scrollTo(0, 0); },
-  verGrupos() { $('dlg').close(); aba = 'tabela'; desenha(); scrollTo(0, 0); },
-  voltaClube() { if ($('dlg').open) $('dlg').close(); voltaAoClube(); aba = 'visao'; sel = null; desenha(); scrollTo(0, 0); },
+  verMundial() { $('dlg').close(); aba = 'tabela'; serieVista = ''; desenha(); mostraFaseAtual(); scrollTo(0, 0); },
+  voltaClube() { if ($('dlg').open) $('dlg').close(); voltaAoClube(); aba = 'visao'; serieVista = ''; sel = null; desenha(); scrollTo(0, 0); fimDeFase(); },
+  depoisDaCopa(v) { $('dlg').close(); decideDepoisDaCopa(v); aba = 'visao'; sel = null; desenha(); scrollTo(0, 0); },
   vira() { $('dlg').close(); viraTemporada(); aba = 'visao'; desenha(); },
   cai() { S.fim = 'demitido'; S.conf = 0; guarda(); fimDeFase(); },
   convite(v) { $('dlg').close(); assume(v); aba = 'visao'; sel = null; aviso = ''; desenha(); scrollTo(0, 0); fimDeFase(); },
@@ -856,7 +900,7 @@ const acoes = {
 };
 document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b && !b.disabled) acoes[b.dataset.a](b.dataset.v); });
 $('continuar').addEventListener('click', acoes.continuar);
-$('dlg').addEventListener('cancel', e => { if (S && (S.fim || (S.convites && S.convites.length) || (S.convitesSel && S.convitesSel.length))) e.preventDefault(); });
+$('dlg').addEventListener('cancel', e => { if (S && (S.fim || (S.convites && S.convites.length) || (S.convitesSel && S.convitesSel.length) || S.posCopa)) e.preventDefault(); });
 $('festa').addEventListener('cancel', e => { e.preventDefault(); acoes.festejou(); });
 document.addEventListener('input', e => {
   const { id, value } = e.target;

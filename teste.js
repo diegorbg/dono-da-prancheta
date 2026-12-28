@@ -426,11 +426,42 @@ for (const [conf, fim] of [[25, null], [12, 'demitido']]) {
     assert.ok(t.every(x => x.j === 3 && new Set(S.mundial.jogos.flat().filter(j => j.includes(x.id)).map(j => j[0] === x.id ? j[3] : j[0])).size === 3), 'cada um joga com os outros três');
     assert.ok(t.every((x, i) => !i || t[i - 1].p >= x.p) && t.reduce((s, x) => s + x.sg, 0) === 0, 'tabela em ordem');
   }
-  const passam = M.passaramDoGrupo();
+  const passam = M.passaramDoGrupo(), fase1 = S.mundial.fases[0], donoDoGrupo = id => S.mundial.grupos.findIndex(g => g.includes(id));
   assert.ok(passam.length === 32 && new Set(passam).size === 32 && S.mundial.grupos.every(g => passam.includes(M.classificaGrupo(g)[1].id)), 'passam 32');
+  assert.deepStrictEqual(fase1.flatMap(c => [c.a, c.b]).sort(), [...passam].sort(), 'os 32 estão nos 16 avos');
+  assert.ok(fase1.every(c => donoDoGrupo(c.a) !== donoDoGrupo(c.b)), 'ninguém repete adversário do grupo nos 16 avos');
   M.trocaDeMundo(); assert.strictEqual(foto(), antes, 'o clube volta igual'); M.trocaDeMundo();
-  M.voltaAoClube(); assert.ok(!M.noMundial() && S.ano === 2031 && S.meu === 'nau' && !S.selecao && !S.fim, 'começa 2031 no clube');
   console.log('Copa do Mundo, grupos: certo.');
+
+  // Mata-mata até o fim, várias vezes: cada campanha possível tem de fechar direito
+  const vistas = new Set();
+  for (let k = 0; k < 60; k++) {
+    M.novoJogo(TODOS, 'nau'); M.completaSelecoes(SEL, TODOS); const S = M.estado();
+    S.rodada = M.RODADAS; S.fim = 'temporada'; M.aceitaSelecao(['FRA', 'SEN', 'PAR', 'ESP'][k % 4]);
+    const antes = JSON.stringify([S.clubes, S.jog, S.meu, S.fim]);
+    M.comecaMundial();
+    for (let n = 0; !S.fim; n++) { assert.ok(n < 8, 'são no máximo 8 jogos'); S.titulares = M.escalaAuto(S.meu, S.formacao); M.simulaDiaDoMundial(); }
+    assert.strictEqual(S.mundial.fases.map(f => f.length).join(), '16,8,4,2,1', 'a Copa vai até a final');
+    S.mundial.fases.forEach((f, i) => f.forEach((c, j) => {
+      const [x, y] = c.pen || c.jogos[0];
+      assert.ok(c.jogos.length === 1 && x !== y && c.passa === (x > y ? c.a : c.b) && (!c.pen || c.jogos[0][0] === c.jogos[0][1]), 'jogo único, com pênaltis só no empate');
+      if (i < 4) { const prox = S.mundial.fases[i + 1][j >> 1]; assert.ok([prox.a, prox.b].includes(c.passa), 'quem passa segue na chave'); }
+    }));
+    const foi = M.campanhaNaCopa(), saldo = foi === 6 ? 1 : foi - M.esperadoNaCopa(); vistas.add(foi);
+    assert.strictEqual(foi === 6, S.titulos.some(t => t.serie === 'M'), 'título só para o campeão');
+    if (foi === 6) assert.strictEqual(M.tituloSemFesta().serie, 'M', 'o título da Copa tem festa');
+    const mundo = [S.mundial.outro.clubes, S.mundial.outro.jog, S.mundial.outro.meu, S.mundial.outro.fim]; assert.strictEqual(JSON.stringify(mundo), antes, 'nada mudou no clube');
+    M.voltaAoClube();
+    assert.ok(!S.mundial && !S.selecao && S.copas.length === 1, 'a Copa acabou');
+    if (saldo < 0) assert.ok(!S.posCopa && S.ano === 2028 && S.meu === 'nau', 'campanha ruim: ninguém chama');
+    else {
+      assert.ok(S.posCopa && S.convites.length === 2 && !S.convites.includes('nau'), 'dois clubes chamam');
+      const novo = k % 8 < 4 ? S.convites[0] : ''; M.decideDepoisDaCopa(novo);
+      assert.ok(S.ano === 2028 && S.meu === (novo || 'nau') && !S.posCopa && !S.convites.length && !S.fim && S.tecnico.passagens.length === (novo ? 2 : 1), 'a carreira segue');
+    }
+  }
+  assert.ok(vistas.size >= 5, 'campanhas variadas: ' + [...vistas]);
+  console.log('Copa do Mundo, mata-mata: certo.');
 }
 
 // ---------- Festa do título ----------
