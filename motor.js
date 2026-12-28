@@ -16,8 +16,18 @@ const sorteia = v => v[Math.floor(Math.random() * v.length)];
 const limita = (x, a, b) => Math.max(a, Math.min(b, x));
 const media = v => v.length ? v.reduce((s, x) => s + x, 0) / v.length : 0;
 
-const valor = j => Math.round(10 * Math.exp((j.f - 65) * .17)) / 10;      // em milhões
-const salario = j => .008 + valor(j) * .006;                               // por rodada, em milhões
+const JOVEM = 23, VETERANO = 30, FORCA_MAX = 92; // até JOVEM o jogador cresce; de VETERANO em diante, cai
+const TETO_COMUM = 82, TETO_PROMESSA = [84, 91]; // até onde chega um jovem comum e uma promessa
+const CHANCE_PROMESSA = .035; // de um garoto da base ser promessa
+const idade = j => S.ano - j.nasc;
+const promessa = j => idade(j) <= JOVEM && j.pot >= TETO_PROMESSA[0] && j.f < j.pot;
+const precoDaForca = f => Math.exp((f - 65) * .17);
+// Em milhões: jovem com potencial vale mais, veterano vale menos a cada ano
+function valor(j) {
+  const i = idade(j), peso = i <= JOVEM ? precoDaForca(65 + (j.pot - j.f) * .4) : i >= VETERANO ? .85 ** (i - VETERANO + 1) : 1;
+  return Math.max(.1, Math.round(10 * precoDaForca(j.f) * peso) / 10);
+}
+const salario = j => .008 + precoDaForca(j.f) * .006; // por rodada, em milhões
 
 let S; // o jogo salvo inteiro mora aqui
 
@@ -35,13 +45,73 @@ function novoJogo(clubes, meu, nome = 'Treinador') {
   for (const c of clubes) {
     S.clubes[c.id] = { id:c.id, n:c.n, cid:c.cid, est:c.est, cap:c.cap, base:c.base, serie:c.serie, caixa:c.caixa, c:c.c, p:c.p, preco:60 };
     for (const pos of POS) c[pos].split(',').forEach((txt, i) => {
-      const m = txt.trim().match(/^(.*?)(?:\s+(\d{2}))?$/);
-      S.jog[id] = { id, n:m[1], pos, f:m[2] ? +m[2] : c.base - 2 - i % 4, clube:c.id, en:100, am:0, susp:0, les:0, gols:0, jogos:0, venda:false };
+      const d = leJogador(txt), f = d.f || c.base - 2 - i % 4, nasc = d.nasc || nascEstimado(f, c.base);
+      S.jog[id] = { id, n:d.n, pos, f, nasc, pot:d.pot || potencial(f, S.ano - nasc), clube:c.id, en:100, am:0, susp:0, les:0, gols:0, jogos:0, venda:false };
       id++;
     });
   }
   iniciaTemporada();
   return S;
+}
+
+// ---------- Idade, evolução e aposentadoria ----------
+// Lê "Nome 85 1999 90": força, ano de nascimento e potencial, os três opcionais
+function leJogador(txt) {
+  const m = txt.trim().match(/^(.*?)(?:\s+(\d{2}))?(?:\s+(\d{4}))?(?:\s+(\d{2}))?$/);
+  return { n:m[1], f:+m[2] || 0, nasc:+m[3] || 0, pot:+m[4] || 0 };
+}
+// Quem não tem data nos elencos: os bem abaixo do nível do clube são garotos, os outros têm idade comum de profissional
+const nascEstimado = (f, base) => S.ano - Math.floor(f <= base - 5 ? rnd(18, 22) : rnd(22, 33));
+// Promessa só vem marcada nos elencos ou da base; os outros jovens param no teto comum
+const potencial = (f, i) => i > JOVEM ? f : Math.max(f, Math.min(TETO_COMUM, Math.round(f + Math.random() * (JOVEM + 2 - i) * 2.2)));
+
+// Jogos salvos antes de existir idade: procura a data nos elencos pelo nome
+function completaIdades(clubes) {
+  const datas = {};
+  for (const c of clubes) for (const pos of POS) c[pos].split(',').map(leJogador).forEach(d => { datas[d.n + pos] = d; });
+  for (const j of Object.values(S.jog)) if (!j.nasc) {
+    const d = datas[j.n + j.pos] || {};
+    j.nasc = d.nasc || nascEstimado(j.f, S.clubes[j.clube].base);
+    j.pot = Math.max(j.f, d.pot || potencial(j.f, idade(j)));
+  }
+}
+
+// Goleiro dura mais: conta como se fosse 3 anos mais novo na queda e na aposentadoria
+const idadeDeCampo = j => idade(j) - (j.pos === 'GOL' ? 3 : 0);
+
+function evolui(j) {
+  const i = idadeDeCampo(j), falta = j.pot - j.f;
+  const muda = idade(j) <= JOVEM && falta > 0 ? Math.floor(rnd(0, Math.min(j.pot >= TETO_PROMESSA[0] ? 7 : 4, falta) + 1))
+    : i < VETERANO ? sorteia([-1, 0, 0, 0, 1]) : i < 33 ? sorteia([-2, -1, -1, 0, 0]) : sorteia([-4, -3, -2, -2, -1]);
+  // No auge ainda oscila, mas quem não é craque não passa do teto comum
+  j.f = limita(j.f + muda, 55, Math.max(j.f, j.pot, TETO_COMUM));
+}
+
+const CHANCE_PARAR = { 34:.1, 35:.25, 36:.4, 37:.6, 38:.8 };
+const vaiParar = j => { const i = idadeDeCampo(j); return i > 38 || Math.random() < (CHANCE_PARAR[i] || 0); };
+
+const NOMES = 'Caio,Davi,Enzo,Felipe,Gustavo,Heitor,Igor,João Pedro,Kauê,Lucas,Matheus,Nicolas,Otávio,Pedro,Rafael,Ryan,Samuel,Thiago,Vitor,Wesley,Yuri,Breno,Danilo,Erick,Guilherme,Luan,Murilo,Renan,Bernardo,Arthur'.split(',');
+const SOBRENOMES = 'Almeida,Barros,Cardoso,Dias,Esteves,Farias,Gomes,Lacerda,Macedo,Nogueira,Pacheco,Queiroz,Ramalho,Sampaio,Tavares,Vasconcelos,Xavier,Bastos,Cunha,Duarte,Freitas,Guedes,Leal,Moura,Peixoto,Rezende,Siqueira,Teles,Viana,Borges'.split(',');
+// Garoto da base, com nome inventado. Alguns são promessas, que podem virar craques
+function revela(clube, pos) {
+  const base = S.clubes[clube].base, usados = new Set(Object.values(S.jog).map(j => j.n)), id = Math.max(...Object.keys(S.jog)) + 1;
+  let n; do n = sorteia(NOMES) + ' ' + sorteia(SOBRENOMES); while (usados.has(n) && Math.random() < .99);
+  const f = Math.round(base - rnd(5, 11)), pot = Math.round(Math.random() < CHANCE_PROMESSA ? rnd(...TETO_PROMESSA) : Math.min(TETO_COMUM, rnd(base - 4, base + 6)));
+  return S.jog[id] = { id, n, pos, f, nasc:S.ano - Math.floor(rnd(17, 20)), pot:limita(pot, f, FORCA_MAX), clube, en:100, am:0, susp:0, les:0, gols:0, jogos:0, venda:false };
+}
+
+// Na virada do ano: todos envelhecem, uns param e um garoto da base ocupa cada vaga
+function passaOAno() {
+  const pararam = [], subiram = [];
+  for (const j of Object.values(S.jog)) {
+    evolui(j);
+    if (!vaiParar(j)) continue;
+    delete S.jog[j.id];
+    const novo = revela(j.clube, j.pos);
+    if (j.clube === S.meu || j.f >= 78) pararam.push({ n:j.n, clube:j.clube, idade:idade(j) });
+    if (j.clube === S.meu) subiram.push(novo.id);
+  }
+  S.ultima.pararam = pararam; S.ultima.subiram = subiram;
 }
 
 // Técnico estreante só começa na Série B, e não nos clubes grandes demais para ela
@@ -87,8 +157,12 @@ const rende = j => j.f * (.8 + .2 * j.en / 100);
 const forca = c => media(elenco(c).sort((a, b) => b.f - a.f).slice(0, 14).map(j => j.f));
 const vagas = f => ['GOL', ...FORMACOES[f].flatMap((n, i) => Array(n).fill(POS[i + 1]))];
 
+// Nota para escalar sozinho: quem está abaixo de 85 de energia perde pontos, para descansar.
+// O desconto para de crescer em 70: entre dois cansados, joga quem rende mais
+const notaParaJogar = j => rende(j) - limita(85 - j.en, 0, 15) * .5;
+
 function escalaAuto(clube, formacao) {
-  const livres = elenco(clube).filter(apto).sort((a, b) => rende(b) - rende(a)), usados = new Set();
+  const livres = elenco(clube).filter(apto).sort((a, b) => notaParaJogar(b) - notaParaJogar(a)), usados = new Set();
   const onze = vagas(formacao).map(pos => {
     const j = livres.find(x => x.pos === pos && !usados.has(x.id));
     if (j) usados.add(j.id);
@@ -220,7 +294,7 @@ function fechaRodada(partidas) {
       for (const j of elenco(l.clube)) {
         if (l.jogou.has(j.id)) {
           j.jogos++; j.en = limita(j.en - rnd(13, 21), 30, 100);
-          if (Math.random() < .035 && j.f < 90) j.f++;
+          if (idade(j) <= JOVEM && j.f < j.pot && Math.random() < .06) j.f++; // garoto que joga cresce mais rápido
         } else j.en = limita(j.en + 14, 0, 100);
         j.en = limita(j.en + 7, 0, 100);
       }
@@ -375,8 +449,7 @@ function viraTemporada() {
   if (!S.campanhaFechada) fechaCampanha(); // quem trocou de clube depois da última rodada já fechou em assume()
   S.campanhaFechada = false;
   trocaDeSerie();
-  Object.values(S.jog).forEach(j => { j.f = limita(j.f + sorteia([-2, -1, -1, 0, 0, 0, 1, 1]), 60, 90); });
-  S.ano++; iniciaTemporada();
+  S.ano++; passaOAno(); iniciaTemporada();
 }
 const vagasDeEmprego = () => Object.keys(S.clubes).filter(c => c !== S.meu).sort((a, b) => forca(a) - forca(b)).slice(0, 8).sort(() => Math.random() - .5).slice(0, 3);
 function assume(id) {
@@ -388,4 +461,4 @@ function assume(id) {
   S.tecnico.passagens.push(novaPassagem(id, fim ? S.ano + 1 : S.ano));
 }
 
-if (typeof module !== 'undefined') module.exports = { novoJogo, novaPartida, minuto, fechaRodada, classificacao, escalaAuto, encaixa, salvaEscalacao, usaSalva, mudaFormacaoNoJogo, geraConvites, demiteTecnicos, recusaConvites, viraTemporada, elenco, posicao, valor, assume, numerosDaCarreira, podeComecar, estado:() => S, RODADAS };
+if (typeof module !== 'undefined') module.exports = { novoJogo, novaPartida, minuto, fechaRodada, classificacao, escalaAuto, encaixa, salvaEscalacao, usaSalva, mudaFormacaoNoJogo, geraConvites, demiteTecnicos, idade, evolui, passaOAno, completaIdades, leJogador, recusaConvites, viraTemporada, elenco, posicao, valor, assume, numerosDaCarreira, podeComecar, estado:() => S, RODADAS };

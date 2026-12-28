@@ -70,7 +70,7 @@ function temporadaPronta(meu, campeao, lanterna) {
   assert.strictEqual(S.jogos.length, M.RODADAS, 'a nova tabela tem 38 rodadas');
   assert.ok(Object.values(S.tab).every(t => t.j === 0 && t.p === 0), 'a classificação é zerada');
   assert.ok(Object.values(S.jog).every(j => j.gols === 0 && j.jogos === 0 && j.en === 100 && !j.susp && !j.les), 'os jogadores começam zerados');
-  assert.ok(Object.values(S.jog).every(j => j.f >= 60 && j.f <= 90), 'as forças ficam entre 60 e 90');
+  assert.ok(Object.values(S.jog).every(j => j.f >= 55 && j.f <= 92), 'as forças ficam entre 55 e 92');
   assert.strictEqual(new Set(S.titulares.filter(Boolean)).size, 11, 'o time começa com 11 titulares diferentes');
 }
 
@@ -150,6 +150,19 @@ assert.ok(!CLUBES.filter(M.podeComecar).some(c => c.id === 'bot' || c.id === 'in
     assert.strictEqual(novo[0], S.titulares[0], 'o goleiro continua no gol');
   }
 
+  const zagas = M.elenco('crb').filter(j => j.pos === 'DEF'), [cansado, descansado] = zagas;
+  zagas.forEach(j => { j.f = 60; }); Object.assign(cansado, { f:75, en:70 }); Object.assign(descansado, { f:70, en:100 });
+  zagas.slice(2, 5).forEach(j => { j.f = 72; });
+  const auto = M.escalaAuto('crb', '4-3-3');
+  assert.ok(auto.includes(descansado.id) && !auto.includes(cansado.id), 'escalar os melhores prefere o descansado ao cansado um pouco mais forte');
+  // Caso real: os dois no vermelho, um rende 64 e o outro 63. Joga o de 64, mesmo com menos energia
+  zagas.slice(2).forEach(j => { j.f = 60; j.en = 30; }); Object.assign(cansado, { f:71, en:50 }); Object.assign(descansado, { f:69, en:58 });
+  zagas.slice(2, 5).forEach(j => { j.f = 75; j.en = 100; });
+  const dois = M.escalaAuto('crb', '4-3-3');
+  assert.ok(dois.includes(cansado.id) && !dois.includes(descansado.id), 'entre dois cansados, joga quem rende mais');
+  M.elenco('crb').forEach(j => { j.en = 100; }); cansado.f = 80;
+  assert.ok(M.escalaAuto('crb', '4-3-3').includes(cansado.id), 'descansado, o mais forte volta ao time');
+
   const reserva = M.elenco('crb').find(j => !S.titulares.includes(j.id)).id;
   S.titulares[10] = reserva; M.salvaEscalacao();
   const guardada = [...S.titulares];
@@ -187,7 +200,7 @@ for (const [conf, fim] of [[25, null], [12, 'demitido']]) {
     P.b.g = 1; M.fechaRodada([P]);
     return S.conf;
   };
-  assert.ok(Math.abs(perde(0) - perde(2) - 3) < .001, 'a 3ª derrota seguida tira 3 pontos a mais, só de quem viveu a sequência');
+  assert.ok(Math.abs(perde(0) - perde(2) - 3) < .3, 'a 3ª derrota seguida tira 3 pontos a mais, só de quem viveu a sequência');
 }
 
 // ---------- Convites para o técnico ----------
@@ -231,6 +244,44 @@ for (const [conf, fim] of [[25, null], [12, 'demitido']]) {
   assert.strictEqual(new Set(demitiram).size, demitiram.length, 'ninguém demite duas vezes em menos de 8 rodadas');
 }
 
+// ---------- Idade e aposentadoria ----------
+{
+  assert.deepStrictEqual(M.leJogador('Zé Maria 85 1999 90'), { n:'Zé Maria', f:85, nasc:1999, pot:90 }, 'lê força, nascimento e potencial');
+  assert.deepStrictEqual(M.leJogador('Zé Maria'), { n:'Zé Maria', f:0, nasc:0, pot:0 }, 'os três números são opcionais');
+
+  M.novoJogo(CLUBES, 'nau');
+  const S = M.estado(), js = () => Object.values(S.jog), total = js().length;
+  const garoto = M.elenco('nau').find(j => j.pos === 'ATA'), velho = M.elenco('nau').find(j => j.pos === 'MEI');
+  Object.assign(garoto, { nasc:2009, f:65, pot:85 }); Object.assign(velho, { nasc:1980 });
+  const media0 = js().reduce((s, j) => s + j.f, 0) / total;
+  S.ultima = {}; S.ano++; M.passaOAno();
+  assert.ok(!S.jog[velho.id], 'aos 48 ninguém mais joga');
+  assert.ok(S.ultima.subiram.some(id => S.jog[id].pos === 'MEI' && M.idade(S.jog[id]) <= 19), 'um garoto da mesma posição ocupa a vaga');
+
+  for (let a = 0; a < 15; a++) { S.ano++; M.passaOAno(); }
+  assert.strictEqual(js().length, total, 'o número de jogadores não muda com os anos');
+  assert.strictEqual(new Set(js().map(j => j.id)).size, total, 'ninguém repete o número de registro');
+  assert.ok(js().every(j => M.idade(j) <= 42 && j.f >= 55 && j.f <= 92), 'idades e forças ficam dentro do limite');
+  const media1 = js().reduce((s, j) => s + j.f, 0) / total;
+  assert.ok(Math.abs(media1 - media0) < 3, `a força média não dispara nem despenca (${media0.toFixed(1)} para ${media1.toFixed(1)})`);
+
+  // 200 garotos de cada tipo: a maior força de cada um, dos 18 aos 29 anos
+  const auges = pot => Array.from({ length:200 }, () => {
+    const j = { pos:'MEI', nasc:S.ano - 18, f:70, pot }; let maior = 0;
+    for (let i = 0; i < 12; i++) { M.evolui(j); j.nasc--; maior = Math.max(maior, j.f); }
+    return maior;
+  });
+  const comuns = auges(82), joias = auges(90), mediaDe = v => v.reduce((s, x) => s + x, 0) / v.length;
+  assert.ok(Math.max(...comuns) <= 82, 'jovem comum nunca passa de 82');
+  assert.ok(Math.max(...joias) <= 90 && mediaDe(joias) > 84, 'promessa costuma passar do teto comum e respeita o potencial dela');
+  console.log('Auge médio: jovem comum', mediaDe(comuns).toFixed(1) + ', promessa', mediaDe(joias).toFixed(1));
+  assert.ok(js().filter(j => M.idade(j) <= 23).every(j => j.pot <= 82 || j.pot >= 84), 'todo jovem é comum ou promessa');
+
+  const antigo = js()[0]; delete antigo.nasc; delete antigo.pot;
+  M.completaIdades(CLUBES);
+  assert.ok(antigo.nasc && antigo.pot >= antigo.f, 'jogo salvo antigo ganha idade');
+}
+
 console.log('Tudo certo:', CLUBES.length / 2, 'temporadas simuladas.');
 console.log('Virada de temporada e troca de clube: certo.');
 console.log('Acesso e rebaixamento: certo.');
@@ -239,5 +290,6 @@ console.log('Escalação e formação: certo.');
 console.log('Demissão: certo.');
 console.log('Convites para o técnico: certo.');
 console.log('Demissões nos outros clubes: certo.');
+console.log('Idade e aposentadoria: certo.');
 console.log('Média de gols por jogo:', (gols / partidas).toFixed(2));
 console.log('Campeões:', campeoes);

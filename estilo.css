@@ -190,6 +190,12 @@ button.jc:hover { background: #0006; border-color: #fff5; }
 .jc .en { width: 40px; height: 4px; margin-top: 2px; background: #0007; }
 .jc.sel { background: #2b240fd9; border-color: var(--ouro); } .jc.vazia .cam { opacity: .35; }
 .jc.fora-do-jogo { background: #3a1216d9; border-color: var(--erro); } .jc.fora-do-jogo.sel { border-color: var(--ouro); }
+.joia { padding: 1px 6px; border: 1px solid var(--ouro); border-radius: 4px; color: var(--ouro); font-size: 11px; font-weight: 600; white-space: nowrap; }
+.resumo { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--e4); margin-bottom: var(--e4); }
+.resumo > div { padding-left: var(--e3); border-left: 3px solid var(--cor); } .resumo h3 { margin: 0; color: var(--cor); font-size: 14px; }
+.entrou { --cor: var(--acao); } .saiu { --cor: var(--erro); } .cansou { --cor: var(--ouro); }
+.resumo ul { display: flex; flex-wrap: wrap; gap: 6px; margin: var(--e2) 0 0; padding: 0; list-style: none; }
+.resumo li { padding: 3px 10px; border: 1px solid var(--borda-forte); border-radius: var(--raio-p); background: var(--realce); font-size: 14px; font-weight: 500; } .resumo small { color: var(--mudo); font-size: 12px; }
 .aviso button { margin-left: auto; flex: none; }
 .jc.vazia:is(button) { border: 1px dashed var(--ouro); }
 .selo { position: absolute; top: 3px; right: calc(50% - 22px); width: 8px; height: 11px; border-radius: 1px; background: var(--ouro); }

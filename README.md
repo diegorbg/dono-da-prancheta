@@ -12,6 +12,7 @@ Jogo de técnico de futebol para navegador, feito com HTML, CSS e JavaScript pur
 - Séries A e B com 20 clubes cada, acesso e rebaixamento
 - 20 partidas simuladas ao mesmo tempo, minuto a minuto, com os dois times no campo, pausa e até 5 trocas
 - Energia, cartões, suspensões e lesões
+- Jogadores envelhecem, evoluem e se aposentam, e garotos da base ocupam as vagas
 - Mercado com ofertas, recusas e propostas de outros clubes
 - Bilheteria, salários, ampliação do estádio e confiança da diretoria
 - Convites de outros clubes para o técnico que faz um bom trabalho
@@ -50,7 +51,7 @@ A cada minuto, o jogo compara o ataque de um time com a defesa do outro. A difer
 
 - [x] Série B, com acesso e rebaixamento
 - [x] Propostas de outros clubes para o técnico
-- [ ] Idade e evolução dos jogadores
+- [x] Idade, evolução e aposentadoria dos jogadores
 - [ ] Libertadores
 - [ ] Seleção e Copa do Mundo
 - [ ] Premier League, La Liga e Champions
@@ -59,4 +60,4 @@ A cada minuto, o jogo compara o ataque de um time com a defesa do outro. A difer
 
 Projeto desenvolvido com apoio do Claude, da Anthropic.
 
-Elencos consultados na Wikipédia, com dados de 2026. Forças, valores e finanças são estimativas criadas para o jogo. Projeto independente e sem fins comerciais, sem ligação com clubes, atletas ou ligas.
+Elencos consultados na Wikipédia e datas de nascimento no Wikidata, com dados de 2026. Jogadores revelados pela base são inventados. Forças, valores e finanças são estimativas criadas para o jogo. Projeto independente e sem fins comerciais, sem ligação com clubes, atletas ou ligas.
