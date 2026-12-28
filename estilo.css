@@ -197,13 +197,22 @@ button.jc:hover { background: #0006; border-color: #fff5; }
 .resumo ul { display: flex; flex-wrap: wrap; gap: 6px; margin: var(--e2) 0 0; padding: 0; list-style: none; }
 .resumo li { padding: 3px 10px; border: 1px solid var(--borda-forte); border-radius: var(--raio-p); background: var(--realce); font-size: 14px; font-weight: 500; } .resumo small { color: var(--mudo); font-size: 12px; }
 .barra-teste { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e2) var(--e3); padding: var(--e2) var(--e4); border-bottom: 1px solid var(--ouro); background: #2a2415; color: #f5dc9b; font-size: 14px; } .barra-teste a { padding: 4px 10px; border: 1px solid #6b5a2a; border-radius: var(--raio-p); color: inherit; text-decoration: none; } .barra-teste a:hover, .barra-teste .on { border-color: var(--ouro); background: #4a3d17; }
-/* Libertadores */
-.fases { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--e4); align-items: start; } .fases h2 { margin: 0; }
-.fases section > .mut { margin: 0 0 var(--e3); }
+/* Chaveamento: cada <li> divide a altura por igual, então o jogo fica no meio dos dois que levam até ele */
+.arvore { --linha: 2px solid var(--borda-forte); --meia: calc(var(--e5) / 2); display: grid; grid-template-columns: repeat(var(--fases), minmax(212px, 1fr)); column-gap: var(--e5); padding-bottom: var(--e3); overflow-x: auto; }
+.arvore section { display: flex; flex-direction: column; } .arvore section > .mut { margin-bottom: var(--e2); white-space: nowrap; } .arvore .atual h2 { color: var(--acao); }
+.arvore ol { display: flex; flex: 1; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.arvore li { position: relative; display: flex; flex: 1; align-items: center; padding: var(--e1) 0; }
+.arvore section:not(:last-child) li::after { content: ''; position: absolute; left: 100%; width: var(--meia); height: 50%; border-right: var(--linha); }
+.arvore li:nth-child(odd)::after { top: calc(50% - 1px); border-top: var(--linha); } .arvore li:nth-child(even)::after { bottom: calc(50% - 1px); border-bottom: var(--linha); }
+.arvore section:not(:first-child) li::before { content: ''; position: absolute; right: 100%; top: calc(50% - 1px); width: var(--meia); border-top: var(--linha); }
+.arvore .segue, .arvore .chega { --linha: 2px solid var(--acao); z-index: 1; }
+.arvore .chave { flex: 1; margin: 0; padding-inline: 10px; } .arvore .chave > div { gap: 6px; font-size: 13px; letter-spacing: -.01em; } .arvore .chave span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.arvore .vaga { border-style: dashed; color: var(--mudo); } .sem-time { flex: none; width: 20px; height: 20px; border: 1px dashed var(--borda-forte); border-radius: 50%; }
+.taca { position: absolute; inset: auto 0 calc(50% + 56px); display: grid; justify-items: center; gap: var(--e1); text-align: center; } .taca .ico { width: 44px; height: 44px; color: var(--borda-forte); } .taca .cam { width: 48px; height: 48px; }
+.taca.ganha .ico { color: var(--ouro); } .taca b { color: var(--ouro); font-size: 20px; line-height: 1.2; }
 .chave { margin-bottom: var(--e2); padding: var(--e2) var(--e3); border: 1px solid var(--borda); border-radius: var(--raio-p); background: var(--card); } .chave.minha { border-color: var(--acao); background: var(--card-verde); }
 .chave > div { display: flex; align-items: center; gap: var(--e2); min-height: 28px; font-size: 14px; } .chave .cam { width: 20px; height: 20px; flex: none; } .chave b { white-space: nowrap; }
 .chave .passou { font-weight: 600; } .chave .caiu { color: var(--mudo); } .chave small { color: var(--ouro); font-weight: 600; }
-.campeao { display: flex; align-items: center; gap: var(--e3); margin-bottom: var(--e4); border-color: var(--ouro); } .campeao .cam { width: 48px; height: 48px; } .campeao b { display: block; font-size: 20px; color: var(--ouro); }
 .solto { margin-bottom: var(--e4); }
 .ano-copa { display: flex; align-items: center; gap: var(--e3); border-color: #6b5a2a; } .ano-copa .cam { width: 40px; height: 40px; flex: none; } .ano-copa .ico { width: 28px; height: 28px; flex: none; color: var(--ouro); } .ano-copa b, .ano-copa span { display: block; }
 /* Pênaltis */
@@ -348,7 +357,7 @@ dialog button { display: inline-flex; align-items: center; gap: var(--e2); }
 
 /* ---------- TELAS MENORES ---------- */
 @media (max-width: 1180px) {
-  .grade, .fases { grid-template-columns: repeat(2, 1fr); }
+  .grade { grid-template-columns: repeat(2, 1fr); }
   .tabela-lado { grid-template-columns: minmax(0, 1fr); }
   #vivo { display: block; overflow-y: auto; }
   .placar { position: sticky; top: 0; z-index: 2; }
@@ -370,7 +379,7 @@ dialog button { display: inline-flex; align-items: center; gap: var(--e2); }
   #nums { width: 100%; justify-content: space-between; gap: var(--e2); } #nums dd { font-size: 14px; } #conf { width: 64px; }
   h1 { font-size: 22px; } .so { display: none; }
   .placar-pen { gap: var(--e2); } .marcas { gap: 3px; } .marcas i { width: 20px; height: 20px; font-size: 11px; } .soma { font-size: 26px; } .convite-pen { gap: 2px; padding: var(--e2); } .convite-pen p { font-size: 13px; } .chamada > div:first-child > b { font-size: 19px; } .quem { flex-direction: column; align-items: flex-end; gap: 4px; }
-  .grade, .grade.duas, .noticias, .opcoes.largas, .ao, .fases { grid-template-columns: minmax(0, 1fr); }
+  .grade, .grade.duas, .noticias, .opcoes.largas, .ao { grid-template-columns: minmax(0, 1fr); }
   .faixa { grid-template-columns: 1fr 1fr; gap: var(--e2); } .numero b { font-size: 17px; } .opcoes { grid-template-columns: repeat(3, 1fr); gap: var(--e2); } .opcao { padding: var(--e2); }
   .card { padding: var(--e3); } .campo.solo { height: 480px; } .campo.solo .jc { width: 20%; padding-inline: 0; font-size: 11.5px; letter-spacing: -.02em; } .time > .card:first-child { padding-inline: var(--e1); } .time .cab { padding-inline: var(--e2); } #clubes { grid-template-columns: 1fr; }
   #capa .arte { opacity: .35; right: -140px; } .manchete h2 { font-size: 19px; }

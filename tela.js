@@ -201,21 +201,45 @@ function telaTaticas() {
 
 // ---------- Competições ----------
 const artilheiros = serie => Object.values(S.jog).filter(j => j.gols && S.clubes[j.clube].serie === serie).sort((a, b) => b.gols - a.gols);
-// Um confronto da chave: os dois clubes, os gols de cada jogo e quem passou
-function chave(c) {
+// ---------- Chaveamento: serve para qualquer mata-mata ----------
+// Um confronto: os dois times, os gols de cada jogo e quem passou. cima é o time que fica na linha de cima
+function chave(c, times = S.clubes, meu = S.meu, cima = c.a) {
   const gols = i => c.jogos.map(j => j[i]).join(' + ') + (c.pen ? ` <small>(${c.pen[i]})</small>` : '');
-  const linha = (id, i) => `<div class="${c.passa === id ? 'passou' : c.passa ? 'caiu' : ''}">${camisa(S.clubes[id])}<span class="cresce">${esc(S.clubes[id].n)}</span><b>${gols(i)}</b></div>`;
-  return `<div class="chave ${[c.a, c.b].includes(S.meu) ? 'minha' : ''}">${linha(c.a, 0)}${linha(c.b, 1)}</div>`;
+  const linha = (id, i) => `<div class="${c.passa === id ? 'passou' : c.passa ? 'caiu' : ''}">${camisa(times[id])}<span class="cresce" title="${esc(times[id].n)}">${esc(times[id].n)}</span><b>${gols(i)}</b></div>`;
+  const linhas = [linha(c.a, 0), linha(c.b, 1)];
+  return `<div class="chave ${[c.a, c.b].includes(meu) ? 'minha' : ''}">${(cima === c.b ? linhas.reverse() : linhas).join('')}</div>`;
 }
+// A árvore inteira. nomes: as fases, na ordem. fases: os confrontos já definidos de cada uma; o vencedor do
+// jogo i vai para o jogo i / 2 da fase seguinte. quando: a data de cada fase. A última fase é a final
+function chaveamento({ nomes, fases, quando, times, meu, campeao }) {
+  const ultima = nomes.length - 1, tem = (c, id) => !!c && [c.a, c.b].includes(id);
+  // Caminho do técnico: os jogos que fez e, se ainda está vivo, os que faltam até a final
+  const caminho = [];
+  for (let f = 0; f <= ultima; f++) {
+    const i = fases[f] ? fases[f].findIndex(c => tem(c, meu)) : f && caminho[f - 1] >= 0 ? caminho[f - 1] >> 1 : -1;
+    const antes = f && fases[f - 1] && fases[f - 1][caminho[f - 1]];
+    caminho.push(antes && antes.passa && antes.passa !== meu ? -1 : i);
+  }
+  const vazio = '<div><i class="sem-time"></i><span class="cresce">A definir</span></div>';
+  const no = (f, i) => {
+    const c = fases[f] && fases[f][i], meuNo = caminho[f] === i;
+    const classe = `${meuNo && f && caminho[f - 1] >= 0 ? 'chega' : ''} ${meuNo && caminho[f + 1] >= 0 ? 'segue' : ''}`;
+    const cima = c && f ? fases[f - 1][i * 2].passa : undefined;
+    return `<li class="${classe}">${c ? chave(c, times, meu, cima) : `<div class="chave vaga ${meuNo ? 'minha' : ''}">${vazio}${vazio}</div>`}${f === ultima ? taca : ''}</li>`;
+  };
+  const taca = `<div class="taca ${campeao ? 'ganha' : ''}">${icone('tabela')}${campeao ? `${camisa(times[campeao])}<b>${esc(times[campeao].n)}</b>` : ''}<span class="mut">${campeao ? 'Campeão' : 'Campeão a definir'}</span></div>`;
+  return `<div class="arvore" style="--fases:${nomes.length}" tabindex="0" role="region" aria-label="Chaveamento">${nomes.map((nome, f) =>
+    `<section class="${f === fases.length - 1 ? 'atual' : ''}"><h2>${nome}</h2><p class="mut">${quando(f)}</p><ol>${Array.from({ length:2 ** (ultima - f) }, (_, i) => no(f, i)).join('')}</ol></section>`).join('')}</div>`;
+}
+// Em tela estreita a árvore rola para o lado: já abre na fase atual
+const mostraFaseAtual = () => { const a = document.querySelector('.arvore'); if (a) a.scrollLeft = a.querySelector('.atual').offsetLeft - a.offsetLeft; };
 const abasCompeticoes = atual => `<div class="grupo-b">${botoes('serie', { A:'Série A', B:'Série B', L:'Libertadores' }, atual)}</div>`;
 function telaCopa() {
   const l = S.lib;
   if (!l) return `${titulo('Competições', 'Libertadores', abasCompeticoes('L'))}<section class="card"><p class="mut">A Libertadores começa na próxima temporada, com os ${VAGAS_LIB} primeiros da Série A.</p></section>`;
-  const dia = d => `depois da rodada ${DATAS_LIB[d]}`;
-  const quando = f => f === 3 ? `Jogo único, ${dia(6)}` : `Ida ${dia(f * 2)}, volta ${dia(f * 2 + 1)}`;
+  const quando = f => f === 3 ? `Jogo único, após a rodada ${DATAS_LIB[6]}` : `Após as rodadas ${DATAS_LIB[f * 2]} e ${DATAS_LIB[f * 2 + 1]}`;
   return `${titulo('Competições', `Libertadores ${+l.ano}, mata-mata em ida e volta. Pênaltis entre parênteses.`, abasCompeticoes('L'))}
-  ${l.campeao ? `<section class="card campeao">${camisa(S.clubes[l.campeao])}<div><span class="mut">Campeão da Libertadores ${+l.ano}</span><b>${esc(S.clubes[l.campeao].n)}</b></div></section>` : ''}
-  <div class="fases">${FASES.map((nome, f) => `<section><h2>${nome}</h2><p class="mut">${quando(f)}</p>${l.fases[f] ? l.fases[f].map(chave).join('') : '<p class="mut">A definir</p>'}</section>`).join('')}</div>`;
+  ${chaveamento({ nomes:FASES, fases:l.fases, quando, times:S.clubes, meu:S.meu, campeao:l.campeao })}`;
 }
 
 function telaTabela() {
@@ -676,8 +700,8 @@ const acoes = {
   aba(v) { serieVista = ''; if ($('dlg').open) $('dlg').close(); aba = v; sel = null; aviso = ''; desenha(); scrollTo(0, 0); },
   mais() { dialogo(`<h2>Mais</h2><div class="mais-lista">${Object.keys(MENU).filter(k => !NO_CELULAR.includes(k)).map(k => `<button data-a="aba" data-v="${k}" class="${aba === k ? 'on' : ''}">${icone(k)}${MENU[k]}</button>`).join('')}</div><button data-a="fecha">Fechar</button>`); },
   formacao(v) { mudaFormacao(v); },
-  serie(v) { serieVista = v; desenha(); },
-  verCopa() { aba = 'tabela'; serieVista = 'L'; desenha(); scrollTo(0, 0); },
+  serie(v) { serieVista = v; desenha(); mostraFaseAtual(); },
+  verCopa() { aba = 'tabela'; serieVista = 'L'; desenha(); mostraFaseAtual(); scrollTo(0, 0); },
   canto(v) { bateNoCanto(v); },
   vaiPen() { novaCobranca(); },
   trocaBatedor() {

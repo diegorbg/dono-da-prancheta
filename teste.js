@@ -344,6 +344,64 @@ for (const [conf, fim] of [[25, null], [12, 'demitido']]) {
   console.log('Pênaltis convertidos:', Math.round(conta.gol / total * 100) + '%');
 }
 
+// ---------- Seleções ----------
+{
+  const SEL = require('./selecoes.js'), clubes = [...CLUBES, ...require('./elencos-lib.js')], usados = new Set();
+  assert.strictEqual(SEL.length, 48, 'a Copa tem 48 seleções');
+  assert.strictEqual(new Set(SEL.map(s => s.id)).size, 48, 'nenhuma seleção repetida');
+  assert.strictEqual(SEL.filter(s => !s.f).length, 21, '21 seleções podem convidar o técnico');
+  for (const s of SEL) {
+    assert.ok(s.c.length === 2 && s.c.every(c => /^#[0-9a-f]{6}$/.test(c)), 'cores: ' + s.n);
+    assert.ok(!s.f || s.f >= 60 && s.f <= 90, 'força: ' + s.n);
+    const quantos = {};
+    for (const pos of ['GOL', 'DEF', 'MEI', 'ATA']) for (const txt of s[pos].split(',').map(t => t.trim())) {
+      quantos[pos] = (quantos[pos] || 0) + 1;
+      assert.ok(!usados.has(s.id + txt), 'repetido: ' + txt); usados.add(s.id + txt);
+      const [nome, clube] = txt.split('@');
+      if (clube) {
+        assert.ok(!usados.has(txt), 'jogador em duas seleções: ' + txt); usados.add(txt);
+        assert.ok(clubes.find(c => c.id === clube)[pos].split(',').some(t => M.leJogador(t).n === nome), `${txt} não está no clube como ${pos}`);
+      } else { const j = M.leJogador(txt); assert.ok((j.f >= 60 || s.f && !j.f) && j.nasc > 1980 && (!j.pot || j.pot >= j.f), 'dados: ' + txt); }
+    }
+    assert.strictEqual(Object.values(quantos).reduce((a, b) => a + b), 26, '26 convocados: ' + s.n);
+    assert.ok(quantos.GOL >= 3 && quantos.DEF >= 5 && quantos.MEI >= 4 && quantos.ATA >= 3, 'dá para montar o time: ' + s.n);
+  }
+
+  // Dentro do jogo: ninguém em dobro, ninguém some e o nível dos países se mantém com os anos
+  const TODOS = [...CLUBES, ...require('./elencos-lib.js').map(c => ({ ...c, serie:'L', caixa:40 }))];
+  M.novoJogo(TODOS, 'nau'); M.completaSelecoes(SEL, TODOS);
+  const S = M.estado(), nivel = () => SEL.reduce((s, x) => s + M.forcaDaSelecao(x.id), 0) / 48;
+  assert.ok(SEL.every(s => M.elencoDaSelecao(s.id).length === 26), 'cada seleção começa com os 26 convocados');
+  const ney = M.elencoDaSelecao('BRA').find(j => j.n === 'Neymar');
+  assert.ok(S.jog[ney.id] === ney && ney.clube === 'san' && !S.sel.BRA.jog.some(j => j.n === 'Neymar'), 'quem joga num clube é o mesmo jogador na seleção');
+  const nivel0 = nivel(); S.ultima = {};
+  for (let a = 0; a < 15; a++) {
+    S.ano++; M.passaOAno();
+    for (const s of SEL) {
+      const js = M.elencoDaSelecao(s.id), conta = pos => js.filter(j => j.pos === pos).length;
+      assert.ok(conta('GOL') >= 3 && conta('DEF') >= 9 && conta('MEI') >= 8 && conta('ATA') >= 6, 'sempre dá para convocar 26: ' + s.n);
+      assert.ok(S.sel[s.id].jog.every(j => M.idade(j) <= 42 && j.f >= 55 && j.f <= 95), 'idade e força dentro do limite: ' + s.n);
+    }
+  }
+  assert.ok(!M.elencoDaSelecao('BRA').some(j => j.n === 'Neymar'), 'aos 50 o Neymar já parou');
+  assert.ok(Math.abs(nivel() - nivel0) < 2.5, `o nível das seleções se mantém (${nivel0.toFixed(1)} para ${nivel().toFixed(1)})`);
+  // Convite: só depois da rodada 35 de um ano de Copa, e a confiança decide quem chama
+  const boas = SEL.filter(s => !s.f).map(s => s.id).sort((a, b) => M.forcaDaSelecao(b) - M.forcaDaSelecao(a)).slice(0, 12);
+  const chama = (ano, rodada, conf) => { Object.assign(S, { ano, rodada, conf, fim:null, selecao:null, convitesSel:[] }); M.geraConvitesDaSelecao(); return S.convitesSel; };
+  for (let i = 0; i < 30; i++) {
+    const alta = chama(2030, 35, 87), media = chama(2034, 35, 86);
+    assert.ok(alta.length === 2 && alta[0] !== alta[1] && alta.every(id => boas.includes(id)), 'com 87, duas seleções boas chamam');
+    assert.ok(media.length === 2 && media.every(id => !boas.includes(id) && !SEL.find(s => s.id === id).f), 'com 86, chamam as mais modestas das que convidam');
+  }
+  assert.deepStrictEqual([chama(2030, 35, 39), chama(2031, 35, 95), chama(2027, 35, 95), chama(2030, 34, 95)], [[], [], [], []], 'sem confiança, fora do ano ou da rodada, ninguém chama');
+  const clube = S.meu; chama(2030, 35, 90); M.aceitaSelecao(S.convitesSel[0]);
+  assert.ok(S.selecao && S.meu === clube && !S.convitesSel.length, 'aceitar a seleção não tira o técnico do clube');
+
+  // Jogo salvo antigo, já em 2030: as seleções aparecem três anos mais velhas
+  M.novoJogo(TODOS, 'nau'); const V = M.estado(); V.ano = 2030; delete V.sel; M.completaSelecoes(SEL, TODOS);
+  assert.ok(V.ano === 2030 && V.sel.NOR.jog.length >= 26 && M.idade(V.sel.NOR.jog.find(j => j.n === 'Erling Haaland')) === 30, 'jogo salvo antigo ganha as seleções');
+  console.log('Seleções: certo.');
+}
 console.log('Tudo certo:', CLUBES.length / 2, 'temporadas simuladas.');
 console.log('Virada de temporada e troca de clube: certo.');
 console.log('Acesso e rebaixamento: certo.');
