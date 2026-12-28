@@ -14,7 +14,7 @@ const nomeSerie = s => s === 'L' ? 'Libertadores' : 'Série ' + esc(s);
 const guarda = () => { try { localStorage.setItem(CHAVE, JSON.stringify(S)); } catch (e) {} };
 const le = () => { try { return JSON.parse(localStorage.getItem(CHAVE)); } catch (e) { return null; } };
 // Todo jogo salvo entra por aqui, para completar o que versões antigas não tinham
-const abre = s => { S = s; completaCopa(TODOS); completaIdades(TODOS); };
+const abre = s => { S = s; completaCopa(TODOS); completaIdades(TODOS); completaSelecoes(SELECOES, TODOS); };
 const valido = s => s && s.v === 2 && s.clubes && s.jog && s.clubes[s.meu] && Array.isArray(s.jogos) && Array.isArray(s.titulares);
 
 // Camisa genérica nas cores do clube
@@ -116,6 +116,16 @@ function jogoDaCopa() {
 }
 const rotuloJogar = () => copaAgora() ? 'Jogar a Libertadores' : 'Jogar a rodada';
 
+// Só aparece em ano de Copa: diz quando vem o convite, ou qual seleção você dirige
+function cartaoDaCopa() {
+  if (!anoDeCopa()) return '';
+  const s = S.selecao && daCopa(S.selecao);
+  const texto = s ? `<b>Você é o técnico da seleção: ${esc(s.n)}</b><span class="mut">A Copa começa depois da rodada ${RODADAS}.</span>`
+    : S.rodada < RODADA_SELECAO ? `<b>${+S.ano} é ano de Copa do Mundo</b><span class="mut">As seleções escolhem técnico depois da rodada ${RODADA_SELECAO}. Com confiança ${CONF_CONVITE} ou mais, as melhores podem chamar você; a partir de ${CONF_VAGA}, as mais modestas.</span>`
+    : '<b>Você está fora desta Copa</b><span class="mut">A próxima chance é daqui a 4 anos.</span>';
+  return `<section class="card solto ano-copa">${s ? camisa(s) : icone('tabela')}<div>${texto}</div></section>`;
+}
+
 function telaVisao() {
   const copa = copaAgora(), g = copa ? jogoDaCopa() : jogoDaRodada(S.rodada), c = S.clubes[S.meu], prob = problemasEscalacao(), cl = classificacao(), eu = posicao(S.meu) - 1;
   const [ca, cb] = g.casa ? [c, g.adv] : [g.adv, c];
@@ -128,6 +138,7 @@ function telaVisao() {
   <section class="card proximo"><div class="cab"><h2>Próximo jogo</h2><span class="mut ${copa ? 'ouro' : ''}">${copa ? g.quando + (g.final ? '' : '. ') : `Rodada ${S.rodada + 1}, `}${g.final ? ', ' : copa ? (g.casa ? 'Em casa, ' : 'Fora de casa, ') : g.casa ? 'em casa, ' : 'fora de casa, '}${esc(g.est)}</span></div>
     <div class="duelo">${lado(ca)}<span class="versus">x</span>${lado(cb)}</div>${alerta(prob)}
     <div class="row centro-x"><button class="go" data-a="jogar" ${prob ? 'disabled' : ''}>${rotuloJogar()}</button><button data-a="aba" data-v="time">Ajustar escalação</button></div></section>
+  ${cartaoDaCopa()}
   <div class="grade">
     ${card('Últimos resultados', ultimos.length ? ultimos.map(x => `<div class="lin">${pilula(x.v)}<span class="cresce">${esc(x.adv.n)} <span class="mut">${x.casa ? 'casa' : 'fora'}</span></span><b>${x.gf} x ${x.gc}</b></div>`).join('') : '<p class="mut">Os resultados aparecem depois da primeira rodada.</p>', irPara('calendario', 'Calendário'))}
     ${card('Classificação', cl.slice(ini, ini + 5).map((t, i) => `<div class="lin ${t.id === S.meu ? 'eu' : ''}"><b class="pos">${ini + i + 1}</b><span class="cresce">${esc(S.clubes[t.id].n)}</span><b>${t.p} pts</b></div>`).join(''), irPara('tabela', 'Tabela completa'))}
@@ -617,8 +628,16 @@ function mostraConvites() {
   dialogo(`<h2>${dois ? 'Dois clubes querem' : 'Um clube quer'} você</h2><p>Seu trabalho no ${esc(meu.n)} chamou a atenção. Se aceitar, você assume o novo clube agora, no meio do campeonato.</p><div class="convites">${S.convites.map(opcao).join('')}</div><button data-a="fica">Ficar no ${esc(meu.n)}</button>`);
 }
 
+const daCopa = id => SELECOES.find(s => s.id === id);
+function mostraConvitesDaSelecao() {
+  const duas = S.convitesSel.length > 1;
+  const opcao = id => { const s = daCopa(id), craque = elencoDaSelecao(id).sort((a, b) => b.f - a.f)[0]; return `<button data-a="selecao" data-v="${s.id}">${camisa(s)}<span><b>${esc(s.n)}</b><small>Força ${forcaDaSelecao(id).toFixed(0)}<br>Destaque: ${esc(craque.n)}, ${+craque.f}</small></span></button>`; };
+  dialogo(`<h2>${duas ? 'Duas seleções querem' : 'Uma seleção quer'} você na Copa</h2><p>A Copa do Mundo de ${+S.ano} começa depois da última rodada. Você continua no ${esc(S.clubes[S.meu].n)} e dirige também a seleção.</p><div class="convites">${S.convitesSel.map(opcao).join('')}</div><button data-a="semSelecao">Recusar e ficar fora desta Copa</button>`);
+}
+
 function fimDeFase() {
   if (!S.fim && S.convites && S.convites.length) return mostraConvites();
+  if (!S.fim && S.convitesSel && S.convitesSel.length) return mostraConvitesDaSelecao();
   if (S.fim === 'demitido') {
     dialogo(`<h2>Você foi demitido</h2><p>A diretoria do ${esc(S.clubes[S.meu].n)} perdeu a paciência. Três clubes querem conversar:</p><div class="row">${vagasDeEmprego().map(c => `<button data-a="emprego" data-v="${c}">${camisa(S.clubes[c])}${esc(S.clubes[c].n)}</button>`).join('')}</div>`);
   } else if (S.fim === 'temporada') {
@@ -650,7 +669,7 @@ function pedeNome() {
 
 const acoes = {
   escolhe(v) { if (!pedeNome()) return; if (valido(le())) return dialogo(`<h2>Começar do zero?</h2><p>O jogo salvo neste navegador será apagado.</p><div class="row"><button class="go" data-a="confirma" data-v="${esc(v)}">Começar do zero</button><button data-a="fecha">Voltar</button></div>`); acoes.confirma(v); },
-  confirma(v) { $('dlg').close(); novoJogo(TODOS, v, pedeNome()); aba = 'visao'; sel = null; desenha(); scrollTo(0, 0); },
+  confirma(v) { $('dlg').close(); novoJogo(TODOS, v, pedeNome()); completaSelecoes(SELECOES, TODOS); aba = 'visao'; sel = null; desenha(); scrollTo(0, 0); },
   renomeia() { dialogo(`<h2>Mudar nome</h2><label for="novo-nome">Seu nome de treinador</label><input id="novo-nome" maxlength="30" autocomplete="off" value="${esc(S.tecnico.nome)}"><div class="row"><button class="go" data-a="salvaNome">Salvar</button><button data-a="fecha">Cancelar</button></div>`); },
   salvaNome() { const nome = limpaNome($('novo-nome').value); if (!nome) return $('novo-nome').focus(); S.tecnico.nome = nome; $('dlg').close(); desenha(); },
   continuar() { abre(le()); desenha(); fimDeFase(); },
@@ -703,8 +722,10 @@ const acoes = {
   fecha() { $('dlg').close(); },
   vira() { $('dlg').close(); viraTemporada(); aba = 'visao'; desenha(); },
   cai() { S.fim = 'demitido'; S.conf = 0; guarda(); fimDeFase(); },
-  convite(v) { $('dlg').close(); assume(v); aba = 'visao'; sel = null; aviso = ''; desenha(); scrollTo(0, 0); },
-  fica() { recusaConvites(); $('dlg').close(); desenha(); },
+  convite(v) { $('dlg').close(); assume(v); aba = 'visao'; sel = null; aviso = ''; desenha(); scrollTo(0, 0); fimDeFase(); },
+  fica() { recusaConvites(); $('dlg').close(); desenha(); fimDeFase(); },
+  selecao(v) { aceitaSelecao(v); $('dlg').close(); aba = 'visao'; desenha(); scrollTo(0, 0); },
+  semSelecao() { recusaSelecoes(); $('dlg').close(); desenha(); },
   emprego(v) { $('dlg').close(); assume(v); aba = 'visao'; if (S.fim === 'temporada') viraTemporada(); desenha(); },
   novo() { capa(); scrollTo(0, 0); },
   async copia() { const t = JSON.stringify(S); try { await navigator.clipboard.writeText(t); dialogo('<h2>Código copiado</h2><p>Guarde num arquivo de texto e use Carregar código no outro aparelho.</p><button data-a="fecha">Fechar</button>'); } catch (e) { dialogo('<h2>Copie o código</h2><textarea id="cod" rows="6" readonly></textarea><button data-a="fecha">Fechar</button>'); $('cod').value = t; $('cod').select(); } },
@@ -713,7 +734,7 @@ const acoes = {
 };
 document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b && !b.disabled) acoes[b.dataset.a](b.dataset.v); });
 $('continuar').addEventListener('click', acoes.continuar);
-$('dlg').addEventListener('cancel', e => { if (S && (S.fim || (S.convites && S.convites.length))) e.preventDefault(); });
+$('dlg').addEventListener('cancel', e => { if (S && (S.fim || (S.convites && S.convites.length) || (S.convitesSel && S.convitesSel.length))) e.preventDefault(); });
 document.addEventListener('input', e => {
   const { id, value } = e.target;
   if (id === 'fq' || id === 'fmax' || id === 'fpos') { filtro[id === 'fq' ? 'q' : id === 'fmax' ? 'max' : 'pos'] = value; $('achados').innerHTML = listaMercado(); }
@@ -733,6 +754,7 @@ function iniciaTeste() {
   barra.innerHTML = `<b>Modo de teste</b><span>Não mexe na sua carreira.</span>${Object.entries(TESTES).map(([k, t]) => `<a href="?teste=${k}" class="${k === modoTeste ? 'on' : ''}">${t}</a>`).join('')}<a href="?">Sair do teste</a>`;
   document.body.prepend(barra);
   preparaTeste(modoTeste, TODOS); aba = 'visao'; desenha();
+  if (modoTeste === 'selecao') return fimDeFase();
   if (modoTeste !== 'penaltis') return;
   comeca(); clearTimeout(L.timer);
   for (let i = 0; i < 90; i++) L.ps.filter(p => p !== L.P).forEach(minuto);

@@ -16,11 +16,12 @@ Rode depois de qualquer mudança em `motor.js` ou `elencos.js`. O teste não cob
 
 - `elencos.js` e `elencos-b.js`: clubes e jogadores das Séries A e B
 - `elencos-lib.js`: clubes de fora do Brasil, só para a Libertadores (`serie:'L'`)
+- `selecoes.js`: as 48 seleções da Copa; `Nome@fla` aponta para um jogador que já está num clube
 - `motor.js`: regras, sem nada de tela (também roda no Node)
 - `tela.js`: interface e cliques, sem regras do jogo
-- `index.html`: estrutura; carrega os scripts na ordem elencos, elencos-b, elencos-lib, motor, som, modo-teste, tela
+- `index.html`: estrutura; carrega os scripts na ordem elencos, elencos-b, elencos-lib, selecoes, motor, som, modo-teste, tela
 - `estilo.css`: todo o visual. Cores e espaços são variáveis no topo; em `tela.js`, `style=""` só para valor calculado
-- `modo-teste.js`: `?teste=oitavas`, `penaltis` ou `final` abre a Libertadores direto, sem tocar no jogo salvo
+- `modo-teste.js`: `?teste=oitavas`, `penaltis` ou `final` abre a Libertadores direto, e `selecao`, o convite para a Copa, sem tocar no jogo salvo
 - `som.js`: vinheta de gol e apito do juiz, feitos pelo navegador, sem arquivos
 - `teste.js`: simula temporadas no terminal
 

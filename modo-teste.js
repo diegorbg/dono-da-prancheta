@@ -1,13 +1,15 @@
 // MODO DE TESTE: abre o jogo direto num momento difícil de alcançar jogando.
-// Uso: index.html?teste=oitavas, ?teste=penaltis ou ?teste=final
+// Uso: index.html?teste=oitavas, ?teste=penaltis, ?teste=final ou ?teste=selecao
 // Usa outra chave no localStorage, então não mexe na carreira de verdade.
-const TESTES = { oitavas:'Oitavas', penaltis:'Pênaltis', final:'Final' };
+const TESTES = { oitavas:'Oitavas', penaltis:'Pênaltis', final:'Final', selecao:'Convite da seleção' };
 const modoTeste = (t => TESTES[t] ? t : null)(new URLSearchParams(location.search).get('teste'));
 
 // Monta uma carreira pronta no Flamengo e simula a liga até o dia certo da Libertadores
 function preparaTeste(tipo, clubes) {
   const simula = ps => { for (let i = 0; i < 90; i++) ps.forEach(minuto); return ps; };
   novoJogo(clubes, 'fla', 'Técnico de teste');
+  completaSelecoes(SELECOES, clubes);
+  if (tipo === 'selecao') return testaConvite(simula);
   const alvo = { oitavas:0, penaltis:1, final:6 }[tipo];
   while (S.rodada < DATAS_LIB[alvo]) {
     S.conf = 60; S.titulares = escalaAuto(S.meu, S.formacao);
@@ -20,4 +22,18 @@ function preparaTeste(tipo, clubes) {
   }
   Object.values(S.jog).filter(j => j.clube === S.meu).forEach(j => { j.en = 100; j.susp = 0; j.les = 0; });
   S.conf = 60; S.convites = []; S.fim = null; S.titulares = escalaAuto(S.meu, S.formacao);
+}
+
+// Vai até a rodada 35 de 2030 e recebe o convite. ?teste=selecao&conf=60 mostra quem chama com 60 de confiança
+function testaConvite(simula) {
+  while (S.ano < PRIMEIRA_COPA) { S.ano++; S.ultima = {}; passaOAno(); }
+  S.ultima = null; iniciaTemporada();
+  while (S.rodada < RODADA_SELECAO) {
+    S.conf = 60; S.titulares = escalaAuto(S.meu, S.formacao);
+    if (copaAgora()) fechaDiaDaCopa(simula(partidasDaCopa()));
+    else fechaRodada(simula(S.jogos[S.rodada].map(novaPartida)));
+  }
+  S.conf = +new URLSearchParams(location.search).get('conf') || 90;
+  S.convites = []; S.fim = null; S.titulares = escalaAuto(S.meu, S.formacao);
+  geraConvitesDaSelecao();
 }

@@ -205,6 +205,7 @@ button.jc:hover { background: #0006; border-color: #fff5; }
 .chave .passou { font-weight: 600; } .chave .caiu { color: var(--mudo); } .chave small { color: var(--ouro); font-weight: 600; }
 .campeao { display: flex; align-items: center; gap: var(--e3); margin-bottom: var(--e4); border-color: var(--ouro); } .campeao .cam { width: 48px; height: 48px; } .campeao b { display: block; font-size: 20px; color: var(--ouro); }
 .solto { margin-bottom: var(--e4); }
+.ano-copa { display: flex; align-items: center; gap: var(--e3); border-color: #6b5a2a; } .ano-copa .cam { width: 40px; height: 40px; flex: none; } .ano-copa .ico { width: 28px; height: 28px; flex: none; color: var(--ouro); } .ano-copa b, .ano-copa span { display: block; }
 /* Pênaltis */
 .placar-pen { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: var(--e3); } .placar-pen > div { display: grid; gap: var(--e2); } .placar-pen > div:last-child { justify-items: end; }
 .placar-pen .time { display: flex; align-items: center; gap: var(--e2); color: var(--mudo); font-weight: 600; } .placar-pen .vez .time { color: var(--texto); } .placar-pen .cam { width: 22px; height: 22px; flex: none; }

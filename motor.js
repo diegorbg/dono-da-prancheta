@@ -10,6 +10,9 @@ const CONF_VAGA = 40; // confiança para ser chamado por um clube que acabou de 
 const CONF_DEMISSAO = 10; // com esta confiança ou menos, o técnico é demitido
 const PESO_DERROTA = 4, PESO_CRISE = 3; // confiança perdida por derrota, e a mais a partir da 3ª seguida
 const ESPERA_CONVITE = 6, FIM_CONVITE = 5; // rodadas entre um convite e outro, e quantas precisam faltar para o fim
+const PRIMEIRA_COPA = 2030; // a Copa do Mundo é de 4 em 4 anos, depois da última rodada da liga
+const RODADA_SELECAO = 35; // depois desta rodada, as seleções chamam o técnico
+const SELECOES_BOAS = 12; // quantas das que convidam só chamam quem tem CONF_CONVITE; as outras aceitam menos
 const RODADAS = 38, MAX_TROCAS = 5, MIN_ELENCO = 18, MAX_ELENCO = 40;
 const rnd = (a, b) => a + Math.random() * (b - a);
 const sorteia = v => v[Math.floor(Math.random() * v.length)];
@@ -100,7 +103,7 @@ function revela(clube, pos) {
   const base = S.clubes[clube].base, usados = new Set(Object.values(S.jog).map(j => j.n)), id = Math.max(...Object.keys(S.jog)) + 1;
   let n; do n = sorteia(NOMES) + ' ' + sorteia(SOBRENOMES); while (usados.has(n) && Math.random() < .99);
   const f = Math.round(base - rnd(5, 11)), pot = Math.round(Math.random() < CHANCE_PROMESSA ? rnd(...TETO_PROMESSA) : Math.min(TETO_COMUM, rnd(base - 4, base + 6)));
-  return S.jog[id] = { id, n, pos, f, nasc:S.ano - Math.floor(rnd(17, 20)), pot:limita(pot, f, FORCA_MAX), clube, en:100, am:0, susp:0, les:0, gols:0, jogos:0, venda:false };
+  return S.jog[id] = { id, n, pos, f, nasc:S.ano - Math.floor(rnd(17, 20)), pot:limita(pot, f, FORCA_MAX), clube, en:100, am:0, susp:0, les:0, gols:0, jogos:0, venda:false, nac:S.clubes[clube].nac ?? 'BRA' };
 }
 
 // Na virada do ano: todos envelhecem, uns param e um garoto da base ocupa cada vaga
@@ -115,6 +118,91 @@ function passaOAno() {
     if (j.clube === S.meu) subiram.push(novo.id);
   }
   S.ultima.pararam = pararam; S.ultima.subiram = subiram;
+  if (S.sel) envelheceSelecoes();
+}
+
+// ---------- Seleções: quem são os jogadores de cada país ----------
+// S.sel[id] = { base, jog }. jog tem só quem NÃO está num clube do jogo; os outros ficam em S.jog, com nac = país.
+// Assim ninguém existe em dobro, e quem é só da seleção não aparece no mercado nem na artilharia
+const ANO_DOS_ELENCOS = 2027;
+const MINIMO_SEL = { GOL:3, DEF:9, MEI:8, ATA:6 }; // 26 no total: o país nunca fica sem gente para convocar
+// Vêm de selecoes.js toda vez que o jogo abre, então não precisam ir para o jogo salvo
+let nomesDoPais = {}, queConvidam = [];
+
+const elencoDaSelecao = id => [...S.sel[id].jog, ...Object.values(S.jog).filter(j => j.nac === id)];
+// Média do melhor time no 4-3-3
+const forcaDaSelecao = id => {
+  const js = elencoDaSelecao(id).sort((a, b) => b.f - a.f), melhores = (pos, n) => js.filter(j => j.pos === pos).slice(0, n);
+  return media([...melhores('GOL', 1), ...melhores('DEF', 4), ...melhores('MEI', 3), ...melhores('ATA', 3)].map(j => j.f));
+};
+
+// Cria as seleções numa carreira nova e também nos jogos salvos que ainda não têm
+function completaSelecoes(selecoes, clubes) {
+  nomesDoPais = Object.fromEntries(selecoes.map(s => [s.id, s.nomes || [NOMES, SOBRENOMES]]));
+  queConvidam = selecoes.filter(s => !s.f).map(s => s.id);
+  if (S.sel) return;
+  // País dos clubes de fora do Brasil, para os garotos da base deles. Fica vazio se o país não está na Copa
+  clubes.filter(c => c.pais).forEach(c => { S.clubes[c.id].nac = (selecoes.find(s => s.n === c.pais) || { id:'' }).id; });
+  S.sel = {};
+  const hoje = S.ano, todos = Object.values(S.jog);
+  S.ano = ANO_DOS_ELENCOS;
+  for (const s of selecoes) {
+    const jog = [];
+    for (const pos of POS) s[pos].split(',').forEach((txt, i) => {
+      const [n, clube] = txt.trim().split('@');
+      if (clube) { // já existe num clube: só ganha a nacionalidade
+        const iguais = todos.filter(j => j.n === n && j.pos === pos), j = iguais.find(x => x.clube === clube) || (iguais.length === 1 && iguais[0]);
+        if (j) j.nac = s.id;
+        return;
+      }
+      const d = leJogador(txt), f = d.f || s.f - 2 - i % 4;
+      jog.push({ n:d.n, pos, f, nasc:d.nasc, pot:d.pot || potencial(f, S.ano - d.nasc) });
+    });
+    S.sel[s.id] = { base:0, jog };
+    S.sel[s.id].base = Math.round(forcaDaSelecao(s.id));
+  }
+  // Carreira que já passou de 2027: vive os anos que faltam
+  while (S.ano < hoje) { S.ano++; envelheceSelecoes(); }
+}
+
+const anoDeCopa = () => S.ano >= PRIMEIRA_COPA && (S.ano - PRIMEIRA_COPA) % 4 === 0;
+
+// A situação do técnico decide quem chama: com 87 ou mais, as seleções boas; de 40 a 86, as mais modestas
+function selecoesInteressadas() {
+  const daMelhorParaPior = [...queConvidam].sort((a, b) => forcaDaSelecao(b) - forcaDaSelecao(a));
+  if (S.conf >= CONF_CONVITE) return daMelhorParaPior.slice(0, SELECOES_BOAS);
+  if (S.conf >= CONF_VAGA) return daMelhorParaPior.slice(SELECOES_BOAS);
+  return [];
+}
+// S.convitesSel guarda até duas seleções que chamaram; S.selecao, a que o técnico aceitou
+function geraConvitesDaSelecao() {
+  if (!S.sel || S.fim || S.selecao || !anoDeCopa() || S.rodada !== RODADA_SELECAO) return;
+  S.convitesSel = mistura(selecoesInteressadas()).slice(0, 2);
+}
+// O técnico continua no clube e passa a dirigir também a seleção
+const aceitaSelecao = id => { S.selecao = id; S.convitesSel = []; };
+const recusaSelecoes = () => { S.convitesSel = []; };
+
+// Jovem que surge no país, com nome inventado. Chega cru e cresce até o potencial, que depende do nível do país
+function revelaNaSelecao(id, pos) {
+  const { base, jog } = S.sel[id], [nomes, sobrenomes] = nomesDoPais[id], usados = new Set(elencoDaSelecao(id).map(j => j.n));
+  let n; do n = sorteia(nomes) + ' ' + sorteia(sobrenomes); while (usados.has(n) && Math.random() < .99);
+  const pot = Math.round(limita(base + (Math.random() < .2 ? rnd(2, 6) : rnd(-5, 3)), 60, FORCA_MAX));
+  jog.push({ n, pos, f:Math.max(55, Math.round(pot - rnd(8, 15))), nasc:S.ano - Math.floor(rnd(18, 21)), pot });
+}
+
+// Todos envelhecem como nos clubes. Quem para dá lugar a um jovem da mesma posição
+function envelheceSelecoes() {
+  for (const id in S.sel) {
+    const pais = S.sel[id];
+    pais.jog.forEach(evolui);
+    const param = pais.jog.filter(vaiParar);
+    pais.jog = pais.jog.filter(j => !param.includes(j));
+    param.forEach(j => revelaNaSelecao(id, j.pos));
+    // Quem jogava num clube e parou também faz falta. Garoto da base ainda fraco não conta
+    const prontos = elencoDaSelecao(id).filter(j => j.f >= pais.base - 12);
+    for (const pos of POS) for (let k = prontos.filter(j => j.pos === pos).length; k < MINIMO_SEL[pos]; k++) revelaNaSelecao(id, pos);
+  }
 }
 
 // Técnico estreante só começa na Série B, e não nos clubes grandes demais para ela
@@ -344,6 +432,7 @@ function fechaRodada(partidas) {
   if (S.conf <= CONF_DEMISSAO) S.fim = 'demitido';
   demiteTecnicos();
   geraConvites();
+  geraConvitesDaSelecao();
   adiantaCopa();
   return resumo;
 }
@@ -467,6 +556,7 @@ function viraTemporada() {
   S.campanhaFechada = false;
   while (S.lib && !S.lib.campeao) simulaDiaDaCopa();
   trocaDeSerie();
+  S.selecao = null; S.convitesSel = []; // cada convite vale para uma Copa
   S.ano++; passaOAno(); iniciaTemporada();
 }
 const vagasDeEmprego = () => Object.keys(S.clubes).filter(c => c !== S.meu && S.clubes[c].serie !== 'L').sort((a, b) => forca(a) - forca(b)).slice(0, 8).sort(() => Math.random() - .5).slice(0, 3);
@@ -612,4 +702,4 @@ function bate(D, { batedor, bola = cantoSorteado(), pulo = cantoSorteado() } = {
 const placarDosPenaltis = (D, P) => [P.a, P.b].map(l => golsDe(D.lados.find(x => x.l === l)));
 function simulaPenaltis(P, D = novaDisputa(P)) { while (!acabouDisputa(D)) bate(D); return placarDosPenaltis(D, P); }
 
-if (typeof module !== 'undefined') module.exports = { novoJogo, novaPartida, minuto, fechaRodada, classificacao, escalaAuto, encaixa, salvaEscalacao, usaSalva, mudaFormacaoNoJogo, geraConvites, demiteTecnicos, completaCopa, copaAgora, partidasDaCopa, placarSomado, vaiAosPenaltis, fechaDiaDaCopa, cobranca, cantoSorteado, novaDisputa, bate, acabouDisputa, placarDosPenaltis, simulaPenaltis, idade, evolui, passaOAno, completaIdades, leJogador, recusaConvites, viraTemporada, elenco, posicao, valor, assume, numerosDaCarreira, podeComecar, estado:() => S, RODADAS };
+if (typeof module !== 'undefined') module.exports = { novoJogo, novaPartida, minuto, fechaRodada, classificacao, escalaAuto, encaixa, salvaEscalacao, usaSalva, mudaFormacaoNoJogo, geraConvites, demiteTecnicos, completaCopa, copaAgora, partidasDaCopa, placarSomado, vaiAosPenaltis, fechaDiaDaCopa, cobranca, cantoSorteado, novaDisputa, bate, acabouDisputa, placarDosPenaltis, simulaPenaltis, idade, evolui, passaOAno, completaIdades, completaSelecoes, anoDeCopa, geraConvitesDaSelecao, aceitaSelecao, recusaSelecoes, elencoDaSelecao, forcaDaSelecao, leJogador, recusaConvites, viraTemporada, elenco, posicao, valor, assume, numerosDaCarreira, podeComecar, estado:() => S, RODADAS };
