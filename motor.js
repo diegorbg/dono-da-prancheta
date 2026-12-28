@@ -127,12 +127,25 @@ function passaOAno() {
 const ANO_DOS_ELENCOS = 2027;
 const MINIMO_SEL = { GOL:3, DEF:9, MEI:8, ATA:6 }; // 26 no total: o país nunca fica sem gente para convocar
 // Vêm de selecoes.js toda vez que o jogo abre, então não precisam ir para o jogo salvo
-let nomesDoPais = {}, queConvidam = [];
+let nomesDoPais = {}, queConvidam = [], listaDaCopa = {};
 
 const elencoDaSelecao = id => [...S.sel[id].jog, ...Object.values(S.jog).filter(j => j.nac === id)];
+// Os 26 que vão à Copa. Vale a lista da última Copa: só sai quem parou ou caiu demais (LIMITE_QUEDA abaixo do nível
+// do país). No lugar entra o melhor da mesma posição
+const LIMITE_QUEDA = 8;
+function convocados(id) {
+  const todos = elencoDaSelecao(id).sort((a, b) => b.f - a.f), lista = [];
+  for (const pos of POS) {
+    const nomes = listaDaCopa[id][pos], daPos = todos.filter(j => j.pos === pos);
+    const fica = j => nomes.includes(j.n) && j.f >= S.sel[id].base - LIMITE_QUEDA;
+    lista.push(...[...daPos.filter(fica), ...daPos.filter(j => !fica(j))].slice(0, nomes.length));
+  }
+  // Se faltou gente numa posição, completa com os melhores que sobraram
+  return [...lista, ...todos.filter(j => !lista.includes(j)).slice(0, 26 - lista.length)];
+}
 // Média do melhor time no 4-3-3
 const forcaDaSelecao = id => {
-  const js = elencoDaSelecao(id).sort((a, b) => b.f - a.f), melhores = (pos, n) => js.filter(j => j.pos === pos).slice(0, n);
+  const js = convocados(id).sort((a, b) => b.f - a.f), melhores = (pos, n) => js.filter(j => j.pos === pos).slice(0, n);
   return media([...melhores('GOL', 1), ...melhores('DEF', 4), ...melhores('MEI', 3), ...melhores('ATA', 3)].map(j => j.f));
 };
 
@@ -140,6 +153,7 @@ const forcaDaSelecao = id => {
 function completaSelecoes(selecoes, clubes) {
   nomesDoPais = Object.fromEntries(selecoes.map(s => [s.id, s.nomes || [NOMES, SOBRENOMES]]));
   queConvidam = selecoes.filter(s => !s.f).map(s => s.id);
+  listaDaCopa = Object.fromEntries(selecoes.map(s => [s.id, Object.fromEntries(POS.map(pos => [pos, s[pos].split(',').map(x => leJogador(x.trim().split('@')[0]).n)]))]));
   if (S.sel) return;
   // País dos clubes de fora do Brasil, para os garotos da base deles. Fica vazio se o país não está na Copa
   clubes.filter(c => c.pais).forEach(c => { S.clubes[c.id].nac = (selecoes.find(s => s.n === c.pais) || { id:'' }).id; });
@@ -542,6 +556,15 @@ function fechaCampanha() {
   S.campanhaFechada = true;
 }
 
+// Título que ainda não teve festa: { serie, ano, n }, em que n diz qual é na carreira. S.festas guarda os já comemorados.
+// O da liga só entra em S.titulos na virada do ano, por isso é conferido pela tabela
+function tituloSemFesta() {
+  const falta = serie => !(S.festas || []).includes(serie + S.ano), i = S.titulos.findIndex(t => t.ano === S.ano && falta(t.serie)), serie = S.clubes[S.meu].serie;
+  if (i >= 0) return { ...S.titulos[i], n:i + 1 };
+  return S.fim === 'temporada' && !S.campanhaFechada && posicao(S.meu) === 1 && falta(serie) ? { serie, ano:S.ano, n:S.titulos.length + 1 } : null;
+}
+const festeja = t => { S.festas = [...(S.festas || []), t.serie + t.ano]; };
+
 // Os 4 últimos da A trocam de lugar com os 4 primeiros da B
 function trocaDeSerie() {
   const a = classificacao('A').map(t => t.id), b = classificacao('B').map(t => t.id), sobem = b.slice(0, SOBEM), caem = a.slice(-SOBEM);
@@ -702,4 +725,4 @@ function bate(D, { batedor, bola = cantoSorteado(), pulo = cantoSorteado() } = {
 const placarDosPenaltis = (D, P) => [P.a, P.b].map(l => golsDe(D.lados.find(x => x.l === l)));
 function simulaPenaltis(P, D = novaDisputa(P)) { while (!acabouDisputa(D)) bate(D); return placarDosPenaltis(D, P); }
 
-if (typeof module !== 'undefined') module.exports = { novoJogo, novaPartida, minuto, fechaRodada, classificacao, escalaAuto, encaixa, salvaEscalacao, usaSalva, mudaFormacaoNoJogo, geraConvites, demiteTecnicos, completaCopa, copaAgora, partidasDaCopa, placarSomado, vaiAosPenaltis, fechaDiaDaCopa, cobranca, cantoSorteado, novaDisputa, bate, acabouDisputa, placarDosPenaltis, simulaPenaltis, idade, evolui, passaOAno, completaIdades, completaSelecoes, anoDeCopa, geraConvitesDaSelecao, aceitaSelecao, recusaSelecoes, elencoDaSelecao, forcaDaSelecao, leJogador, recusaConvites, viraTemporada, elenco, posicao, valor, assume, numerosDaCarreira, podeComecar, estado:() => S, RODADAS };
+if (typeof module !== 'undefined') module.exports = { novoJogo, novaPartida, minuto, fechaRodada, classificacao, escalaAuto, encaixa, salvaEscalacao, usaSalva, mudaFormacaoNoJogo, geraConvites, demiteTecnicos, completaCopa, copaAgora, partidasDaCopa, placarSomado, vaiAosPenaltis, fechaDiaDaCopa, cobranca, cantoSorteado, novaDisputa, bate, acabouDisputa, placarDosPenaltis, simulaPenaltis, idade, evolui, passaOAno, completaIdades, completaSelecoes, anoDeCopa, geraConvitesDaSelecao, aceitaSelecao, recusaSelecoes, elencoDaSelecao, convocados, tituloSemFesta, festeja, forcaDaSelecao, leJogador, recusaConvites, viraTemporada, elenco, posicao, valor, assume, numerosDaCarreira, podeComecar, estado:() => S, RODADAS };

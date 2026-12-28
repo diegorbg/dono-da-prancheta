@@ -21,7 +21,7 @@ Rode depois de qualquer mudança em `motor.js` ou `elencos.js`. O teste não cob
 - `tela.js`: interface e cliques, sem regras do jogo
 - `index.html`: estrutura; carrega os scripts na ordem elencos, elencos-b, elencos-lib, selecoes, motor, som, modo-teste, tela
 - `estilo.css`: todo o visual. Cores e espaços são variáveis no topo; em `tela.js`, `style=""` só para valor calculado
-- `modo-teste.js`: `?teste=oitavas`, `penaltis` ou `final` abre a Libertadores direto, e `selecao`, o convite para a Copa, sem tocar no jogo salvo
+- `modo-teste.js`: `?teste=oitavas`, `penaltis`, `final` ou `campeao` (a festa do título) abre a Libertadores direto, e `selecao`, o convite para a Copa, sem tocar no jogo salvo
 - `som.js`: vinheta de gol e apito do juiz, feitos pelo navegador, sem arquivos
 - `teste.js`: simula temporadas no terminal
 
@@ -37,5 +37,6 @@ Rode depois de qualquer mudança em `motor.js` ou `elencos.js`. O teste não cob
 - Nome, telas, textos e visual são próprios. Não copie nenhum outro jogo.
 - Clubes e jogadores são reais, mas sem escudos oficiais: use camisas nas cores dos clubes.
 - Todo mata-mata usa o mesmo desenho de chave: a função `chaveamento`, em `tela.js`. Não crie outro para cada competição.
+- Todo título ganho tem festa: `tituloSemFesta`, em `motor.js`, e `mostraFesta`, em `tela.js`.
 - Código, textos e commits em português.
 - O jogo salvo fica no localStorage. Se mudar o formato de `S`, trate os jogos salvos antigos (`S.v` guarda a versão).

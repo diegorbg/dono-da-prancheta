@@ -380,6 +380,8 @@ for (const [conf, fim] of [[25, null], [12, 'demitido']]) {
     for (const s of SEL) {
       const js = M.elencoDaSelecao(s.id), conta = pos => js.filter(j => j.pos === pos).length;
       assert.ok(conta('GOL') >= 3 && conta('DEF') >= 9 && conta('MEI') >= 8 && conta('ATA') >= 6, 'sempre dá para convocar 26: ' + s.n);
+      const vao = M.convocados(s.id);
+      assert.ok(vao.length === 26 && new Set(vao).size === 26 && ['GOL', 'DEF', 'MEI', 'ATA'].every((p, i) => vao.filter(j => j.pos === p).length >= [3, 4, 3, 3][i]), '26 convocados: ' + s.n);
       assert.ok(S.sel[s.id].jog.every(j => M.idade(j) <= 42 && j.f >= 55 && j.f <= 95), 'idade e força dentro do limite: ' + s.n);
     }
   }
@@ -401,6 +403,21 @@ for (const [conf, fim] of [[25, null], [12, 'demitido']]) {
   M.novoJogo(TODOS, 'nau'); const V = M.estado(); V.ano = 2030; delete V.sel; M.completaSelecoes(SEL, TODOS);
   assert.ok(V.ano === 2030 && V.sel.NOR.jog.length >= 26 && M.idade(V.sel.NOR.jog.find(j => j.n === 'Erling Haaland')) === 30, 'jogo salvo antigo ganha as seleções');
   console.log('Seleções: certo.');
+}
+// ---------- Festa do título ----------
+{
+  M.novoJogo(CLUBES, 'nau'); const S = M.estado();
+  assert.strictEqual(M.tituloSemFesta(), null, 'sem título não tem festa');
+  S.titulos.push({ ano:S.ano - 1, serie:'B' }, { ano:S.ano, serie:'L' });
+  const t = M.tituloSemFesta();
+  assert.ok(t.serie === 'L' && t.n === 2, 'festa só do título deste ano, o segundo da carreira');
+  M.festeja(t); assert.strictEqual(M.tituloSemFesta(), null, 'cada título tem uma festa só');
+  Object.values(S.tab).forEach(x => { x.p = 0; }); S.tab.nau.p = 99;
+  assert.strictEqual(M.tituloSemFesta(), null, 'líder no meio do campeonato ainda não é campeão');
+  S.fim = 'temporada'; assert.strictEqual(M.tituloSemFesta().serie, S.clubes.nau.serie, 'campeão da liga na última rodada');
+  M.festeja(M.tituloSemFesta()); M.viraTemporada();
+  assert.strictEqual(M.tituloSemFesta(), null, 'a festa da liga não se repete no ano seguinte');
+  console.log('Festa do título: certo.');
 }
 console.log('Tudo certo:', CLUBES.length / 2, 'temporadas simuladas.');
 console.log('Virada de temporada e troca de clube: certo.');

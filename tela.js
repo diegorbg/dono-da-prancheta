@@ -478,17 +478,17 @@ const ALVOS = { ea:[31, 25], eb:[31, 48], m:[50, 36], da:[69, 25], db:[69, 48] }
 // Um desenho só para os dois: o goleiro está de frente, com luvas; o batedor, de costas, com o número
 const PELE = '#b98563', CABELO = '#221710';
 const claro = cor => { const n = parseInt(cor.slice(1), 16); return (n >> 16) * .3 + (n >> 8 & 255) * .59 + (n & 255) * .11 > 150; };
-function silhueta(cor, calcao, numero = '') {
+function silhueta(cor, calcao, numero = '', deFrente = !numero) {
   const perna = (lado, x) => `<g class="perna ${lado}"><path d="M${40 + x * 5} 70 ${40 + x * 8} 92" stroke="${PELE}"/><path d="M${40 + x * 8} 92 ${40 + x * 9} 110" stroke="${cor}"/><path d="M${40 + x * 9} 114h${x * 4}" stroke="#f2f5f3" stroke-width="5"/></g>`;
   const braco = (lado, x) => `<g class="braco ${lado}"><path d="M${40 + x * 21} 43 ${40 + x * 27} 53" stroke="${numero ? PELE : cor}" stroke-width="6"/><path d="M${40 + x * 13} 31 ${40 + x * 21} 43" stroke="${cor}" stroke-width="8"/><circle cx="${40 + x * 28}" cy="55" r="${numero ? 3.2 : 5}" fill="${numero ? PELE : '#f2f5f3'}"/></g>`;
   return `<svg viewBox="0 0 80 120" aria-hidden="true">${perna('e', -1)}${perna('d', 1)}${braco('e', -1)}${braco('d', 1)}
   <path d="M40 16v10" stroke="${PELE}"/><path d="M28 58h24l3 21H42l-2-8-2 8H25z" fill="${calcao}"/>
   <path d="M27 27q13-5 26 0l3 7-4 28H28l-4-28z" fill="${cor}"/><path d="M46 25l7 2 3 7-4 28h-8z" fill="#0002"/>
-  <ellipse cx="40" cy="12" rx="6.8" ry="8.4" fill="${numero ? CABELO : PELE}"/>${numero ? `<text x="40" y="49" text-anchor="middle" font-size="15" font-weight="700" fill="${claro(cor) ? '#16201b' : '#fff'}">${numero}</text>` : `<path d="M33 12q-1-10 7-10t7 10q-2-5-7-5t-7 5z" fill="${CABELO}"/>`}</svg>`;
+  <ellipse cx="40" cy="12" rx="6.8" ry="8.4" fill="${deFrente ? PELE : CABELO}"/>${!deFrente ? `<text x="40" y="49" text-anchor="middle" font-size="15" font-weight="700" fill="${claro(cor) ? '#16201b' : '#fff'}">${numero}</text>` : `<path d="M33 12q-1-10 7-10t7 10q-2-5-7-5t-7 5z" fill="${CABELO}"/>`}</svg>`;
 }
 
 // Estádio à noite: refletores, torcida nas cores dos dois clubes (mandante à esquerda) e placas atrás do gol
-function desenhaEstadio(casa, fora) {
+function desenhaEstadio(casa, fora, nome = 'LIBERTADORES') {
   const cores = [casa.c[0], casa.c[1], fora.c[0], fora.c[1], '#8fa39a'], grupos = cores.map(() => '');
   for (let fila = 0; fila < 13; fila++) for (let x = (fila % 2) * 1.3; x < 200; x += 2.6) {
     const sorte = Math.random();
@@ -504,7 +504,7 @@ function desenhaEstadio(casa, fora) {
   <path d="M0 0h200v60H0z" fill="#0a1d17"/><path d="M0 10h200v42H0z" fill="#10281f"/>
   <g class="torcida">${grupos.map((d, i) => `<path d="${d}" stroke="${cores[i]}"/>`).join('')}</g>
   <path d="M0 29.6h200v2H0z" fill="#0a1d17"/><path d="M0 0h200v52H0z" fill="url(#noite-pen)"/>${refletor(22)}${refletor(178)}
-  ${placa(0, 43, '#123a29', 'DONO DA PRANCHETA')}${placa(43.4, 113.2, '#16323d', 'LIBERTADORES', 'LIBERTADORES')}${placa(157, 43, '#123a29', 'DONO DA PRANCHETA')}
+  ${placa(0, 43, '#123a29', 'DONO DA PRANCHETA')}${placa(43.4, 113.2, '#16323d', nome, nome)}${placa(157, 43, '#123a29', 'DONO DA PRANCHETA')}
   <path d="M0 60h200v40H0z" fill="url(#grama-pen)"/>`;
 }
 
@@ -655,11 +655,31 @@ function mostraConvites() {
 const daCopa = id => SELECOES.find(s => s.id === id);
 function mostraConvitesDaSelecao() {
   const duas = S.convitesSel.length > 1;
-  const opcao = id => { const s = daCopa(id), craque = elencoDaSelecao(id).sort((a, b) => b.f - a.f)[0]; return `<button data-a="selecao" data-v="${s.id}">${camisa(s)}<span><b>${esc(s.n)}</b><small>Força ${forcaDaSelecao(id).toFixed(0)}<br>Destaque: ${esc(craque.n)}, ${+craque.f}</small></span></button>`; };
+  const opcao = id => { const s = daCopa(id), craque = convocados(id).sort((a, b) => b.f - a.f)[0]; return `<button data-a="selecao" data-v="${s.id}">${camisa(s)}<span><b>${esc(s.n)}</b><small>Força ${forcaDaSelecao(id).toFixed(0)}<br>Destaque: ${esc(craque.n)}, ${+craque.f}</small></span></button>`; };
   dialogo(`<h2>${duas ? 'Duas seleções querem' : 'Uma seleção quer'} você na Copa</h2><p>A Copa do Mundo de ${+S.ano} começa depois da última rodada. Você continua no ${esc(S.clubes[S.meu].n)} e dirige também a seleção.</p><div class="convites">${S.convitesSel.map(opcao).join('')}</div><button data-a="semSelecao">Recusar e ficar fora desta Copa</button>`);
 }
 
+// ---------- Festa do título: vale para qualquer campeonato ----------
+const TACA = `<svg class="trofeu" viewBox="0 0 60 80" aria-hidden="true"><defs><linearGradient id="ouro-festa"><stop offset="0" stop-color="#b07d1e"/><stop offset=".35" stop-color="#ffe9a3"/><stop offset=".6" stop-color="#e5b94a"/><stop offset="1" stop-color="#8f6212"/></linearGradient></defs>
+  <path d="M15 12H5q0 20 15 23M45 12h10q0 20-15 23" fill="none" stroke="url(#ouro-festa)" stroke-width="4" stroke-linecap="round"/>
+  <path d="M12 5h36q1 32-13 39l-1 14h-8l-1-14Q11 37 12 5z" fill="url(#ouro-festa)"/><path d="M12 5h36v5H12z" fill="#fff3c4"/><path d="M19 14q0 17 6 23" fill="none" stroke="#fff8dc" stroke-width="2.4" stroke-linecap="round" opacity=".8"/>
+  <path d="M20 58h20l3 7H17z" fill="url(#ouro-festa)"/><path d="M14 65h32v11H14z" fill="#12251c"/><path d="M21 70.5h18" stroke="#e5b94a" stroke-width="2"/></svg>`;
+function mostraFesta(t) {
+  const clube = S.clubes[S.meu], [cor, calcao] = clube.c, sorteio = (de, ate) => (de + Math.random() * (ate - de)).toFixed(2);
+  const jogador = i => `<div class="pula" style="--i:${i}">${silhueta(cor, calcao, ' ', true)}</div>`;
+  const papel = () => `<i style="left:${sorteio(0, 100)}%;background:${sorteia([cor, calcao, '#e5b94a', '#f2f5f3'])};animation-delay:-${sorteio(0, 6)}s;animation-duration:${sorteio(3.5, 6.5)}s"></i>`;
+  $('festa').innerHTML = `<svg class="fundo-festa" viewBox="0 0 200 100" preserveAspectRatio="xMidYMax slice" aria-hidden="true">${desenhaEstadio(clube, clube, nomeSerie(t.serie).toUpperCase()).replaceAll('-pen', '-festa')}</svg>
+  <div class="papeis" aria-hidden="true">${Array.from({ length:80 }, papel).join('')}</div>
+  <div class="letreiro"><span class="ouro">${nomeSerie(t.serie)} ${+t.ano}</span><h2>Campeão!</h2><b>${camisa(clube)}${esc(clube.n)}</b><p>Técnico: ${esc(S.tecnico.nome)}<br>${t.n === 1 ? 'Primeiro título da carreira' : `${+t.n}º título da carreira`}</p></div>
+  <div class="equipe" aria-hidden="true">${[0, 1, 2, 3].map(jogador).join('')}<div class="chefe">${TACA}${silhueta('#26332e', '#1a2420', ' ', true)}</div>${[4, 5, 6, 7].map(jogador).join('')}</div>
+  <button class="go" data-a="festejou">Continuar</button>`;
+  if (!$('festa').open) $('festa').showModal();
+  Som.festa();
+}
+
 function fimDeFase() {
+  const titulo = tituloSemFesta();
+  if (titulo) return mostraFesta(titulo); // depois da festa, o "Continuar" volta para cá
   if (!S.fim && S.convites && S.convites.length) return mostraConvites();
   if (!S.fim && S.convitesSel && S.convitesSel.length) return mostraConvitesDaSelecao();
   if (S.fim === 'demitido') {
@@ -748,6 +768,7 @@ const acoes = {
   cai() { S.fim = 'demitido'; S.conf = 0; guarda(); fimDeFase(); },
   convite(v) { $('dlg').close(); assume(v); aba = 'visao'; sel = null; aviso = ''; desenha(); scrollTo(0, 0); fimDeFase(); },
   fica() { recusaConvites(); $('dlg').close(); desenha(); fimDeFase(); },
+  festejou() { festeja(tituloSemFesta()); $('festa').close(); desenha(); fimDeFase(); },
   selecao(v) { aceitaSelecao(v); $('dlg').close(); aba = 'visao'; desenha(); scrollTo(0, 0); },
   semSelecao() { recusaSelecoes(); $('dlg').close(); desenha(); },
   emprego(v) { $('dlg').close(); assume(v); aba = 'visao'; if (S.fim === 'temporada') viraTemporada(); desenha(); },
@@ -759,6 +780,7 @@ const acoes = {
 document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b && !b.disabled) acoes[b.dataset.a](b.dataset.v); });
 $('continuar').addEventListener('click', acoes.continuar);
 $('dlg').addEventListener('cancel', e => { if (S && (S.fim || (S.convites && S.convites.length) || (S.convitesSel && S.convitesSel.length))) e.preventDefault(); });
+$('festa').addEventListener('cancel', e => { e.preventDefault(); acoes.festejou(); });
 document.addEventListener('input', e => {
   const { id, value } = e.target;
   if (id === 'fq' || id === 'fmax' || id === 'fpos') { filtro[id === 'fq' ? 'q' : id === 'fmax' ? 'max' : 'pos'] = value; $('achados').innerHTML = listaMercado(); }
@@ -778,7 +800,7 @@ function iniciaTeste() {
   barra.innerHTML = `<b>Modo de teste</b><span>Não mexe na sua carreira.</span>${Object.entries(TESTES).map(([k, t]) => `<a href="?teste=${k}" class="${k === modoTeste ? 'on' : ''}">${t}</a>`).join('')}<a href="?">Sair do teste</a>`;
   document.body.prepend(barra);
   preparaTeste(modoTeste, TODOS); aba = 'visao'; desenha();
-  if (modoTeste === 'selecao') return fimDeFase();
+  if (modoTeste === 'selecao' || modoTeste === 'campeao') return fimDeFase();
   if (modoTeste !== 'penaltis') return;
   comeca(); clearTimeout(L.timer);
   for (let i = 0; i < 90; i++) L.ps.filter(p => p !== L.P).forEach(minuto);

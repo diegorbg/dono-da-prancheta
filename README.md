@@ -37,7 +37,7 @@ node teste.js
 | `estilo.css` | Visual: cores, espaços, componentes e telas menores |
 | `elencos.js` | Dados da Série A: clubes, estádios e jogadores |
 | `elencos-b.js` | Dados da Série B |
-| `modo-teste.js` | Abre direto num momento do jogo: `index.html?teste=oitavas`, `penaltis`, `final` ou `selecao` |
+| `modo-teste.js` | Abre direto num momento do jogo: `index.html?teste=oitavas`, `penaltis`, `final`, `campeao` ou `selecao` |
 | `elencos-lib.js` | Dados dos clubes de fora do Brasil na Libertadores |
 | `motor.js` | Regras: tabela, simulação, mercado e finanças |
 | `som.js` | Vinheta de gol e apito do juiz, feitos pelo navegador |

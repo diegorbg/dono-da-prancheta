@@ -355,6 +355,26 @@ dialog button { display: inline-flex; align-items: center; gap: var(--e2); }
 .convites b, .convites small { display: block; } .convites small { color: var(--mudo); font-size: 13px; font-weight: 400; }
 .mais-lista { display: grid; grid-template-columns: 1fr 1fr; gap: var(--e2); margin-bottom: var(--e4); } .mais-lista button { min-height: 52px; text-align: left; }
 
+/* ---------- FESTA DO TÍTULO ---------- */
+#festa { --j: min(13vw, 17vh, 118px); width: 100vw; max-width: none; height: 100dvh; max-height: none; padding: 0; border: 0; border-radius: 0; overflow: hidden; background: #0a1d17; text-align: center; }
+#festa[open] { display: block; } .fundo-festa { position: absolute; inset: 0; width: 100%; height: 100%; }
+.letreiro { position: absolute; z-index: 3; inset: 0 0 auto; display: grid; justify-items: center; gap: var(--e1); padding: max(var(--e5), 5vh) var(--e4) 12vh; background: linear-gradient(#06140ff2 55%, #06140f00); }
+.letreiro .ouro { font-size: 18px; font-weight: 600; } #festa h2 { margin: 0; color: #ffe9a3; font-size: clamp(48px, 11vw, 104px); font-weight: 800; line-height: 1.15; letter-spacing: -.03em; animation: estoura .6s cubic-bezier(.2, 1.6, .4, 1) both; }
+.letreiro b { display: flex; align-items: center; gap: var(--e2); font-size: 22px; } .letreiro .cam { width: 32px; height: 32px; } .letreiro p { margin: 0; color: #c5cec9; }
+.equipe { position: absolute; z-index: 2; inset: auto 0 max(84px, 13vh); display: flex; justify-content: center; align-items: flex-end; } .equipe > div { flex: none; width: var(--j); margin-inline: calc(var(--j) * -.12); }
+.equipe svg { display: block; width: 100%; overflow: visible; } .equipe svg:not(.trofeu) { fill: none; stroke-width: 7; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 3px 4px #0008); }
+.equipe .braco { transform-box: view-box; } .equipe .braco.e { transform: rotate(138deg); transform-origin: 27px 31px; } .equipe .braco.d { transform: rotate(-138deg); transform-origin: 53px 31px; }
+.equipe .pula { animation: festeja .55s ease-out calc(var(--i) * -.17s) infinite alternate; }
+.equipe .chefe { position: relative; z-index: 1; width: calc(var(--j) * 1.2); margin-bottom: -10px; } .chefe .braco.e { transform: rotate(165deg); } .chefe .braco.d { transform: rotate(-165deg); }
+.chefe .perna path { stroke: #1a2420; }
+.equipe .trofeu { position: absolute; z-index: 1; left: 50%; bottom: 93%; width: 52%; transform: translateX(-50%); transform-origin: 50% 100%; filter: drop-shadow(0 0 18px #ffd76aa0); animation: ergue .9s cubic-bezier(.2, 1.4, .4, 1) .25s both; }
+#festa > button { position: absolute; z-index: 5; left: 50%; bottom: max(24px, 4vh); min-width: 200px; justify-content: center; transform: translateX(-50%); }
+.papeis i { position: absolute; z-index: 4; top: -4%; width: 8px; height: 13px; pointer-events: none; animation: papel 5s linear infinite; } .papeis i:nth-child(3n) { width: 6px; height: 6px; border-radius: 50%; }
+@keyframes estoura { from { transform: scale(.3); opacity: 0; } }
+@keyframes festeja { to { transform: translateY(-14%); } }
+@keyframes ergue { from { transform: translate(-50%, 70%) scale(.4); opacity: 0; } }
+@keyframes papel { to { transform: translate(40px, 112vh) rotate3d(1, .6, .3, 1080deg); } }
+
 /* ---------- TELAS MENORES ---------- */
 @media (max-width: 1180px) {
   .grade { grid-template-columns: repeat(2, 1fr); }
@@ -385,6 +405,7 @@ dialog button { display: inline-flex; align-items: center; gap: var(--e2); }
   #capa .arte { opacity: .35; right: -140px; } .manchete h2 { font-size: 19px; }
   .pl { gap: var(--e2); } #ca, #cb { flex-direction: column; gap: 2px; font-size: 14px; } #ca .cam, #cb .cam { width: 34px; height: 34px; } .pl .lado, .pl .lado:last-child { justify-items: center; text-align: center; } .pl .gols, .lado:first-child .gols { justify-content: center; font-size: 11px; } .pl strong { font-size: 38px; }
   #ctl { flex-wrap: nowrap; gap: 6px; } #ctl button { padding-inline: 10px; white-space: nowrap; } #ctl .grupo-b button { padding-inline: var(--e2); } #ctl .so-icone { flex: none; padding: 0; }
+  #festa { --j: min(17vw, 15vh); } .equipe > .pula:is(:first-child, :last-child) { display: none; }
   .centro #mexe { order: -1; } #bancos { grid-template-columns: 1fr; } .duelo .cam { width: 44px; height: 44px; } .duelo b { font-size: 16px; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }

@@ -27,6 +27,10 @@ const Som = {
 
   gol(meu) { if (this.prepara()) this.vinheta(this.ctx, this.ctx.currentTime + .02, meu ? this.MEU_GOL : this.GOL_SOFRIDO); },
 
+  // Festa do título: uma subida de notas que termina num acorde longo
+  CAMPEAO: [[392, 0, .18], [392, .16, .18], [392, .32, .18], [523, .48, .5], [466, .9, .2], [523, 1.1, .2], [587, 1.3, .3], [523, 1.65, 1.8], [659, 1.65, 1.8], [784, 1.65, 1.8], [1047, 1.65, 1.8]],
+  festa() { if (this.prepara()) this.vinheta(this.ctx, this.ctx.currentTime + .05, this.CAMPEAO); },
+
   // Contagem do pênalti: um toque curto por segundo, mais agudo no fim
   tique(fim) { if (this.prepara()) this.vinheta(this.ctx, this.ctx.currentTime + .01, [[fim ? 880 : 587, 0, .09]]); },
   // Pancada na bola: tom grave e seco
