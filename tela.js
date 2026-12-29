@@ -920,10 +920,6 @@ document.addEventListener('input', e => {
   if (id === 'formacaoV') formacaoNoJogo(value);
 });
 
-// Se a página for atualizada com o jogo aberto, volta para onde estava
-const hot = window.claude && window.claude.hot;
-if (hot && hot.snapshot) hot.snapshot(() => ({ S:S && !L ? S : le(), aba, dentro:!$('jogo').hidden }));
-const inicia = d => { if (d && d.dentro && valido(d.S)) { abre(d.S); aba = d.aba || 'visao'; desenha(); fimDeFase(); } else capa(); };
 // ---------- Modo de teste (modo-teste.js) ----------
 function iniciaTeste() {
   const barra = document.createElement('div'); barra.className = 'barra-teste';
@@ -938,5 +934,5 @@ function iniciaTeste() {
   L.P.min = 90; L.pausa = true; comecaPenaltis(); vivo();
 }
 if (modoTeste) iniciaTeste();
-else if (hot && hot.ready) hot.ready(inicia); else inicia(hot && hot.data);
+else capa();
 }
