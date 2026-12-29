@@ -270,11 +270,13 @@ for (const [conf, fim] of [[25, null], [12, 'demitido']]) {
   while (!M.copaAgora()) joga();
   const [expulso, amarelado] = S.titulares.slice(1, 3).map(id => S.jog[id]);
   amarelado.am = 2; amarelado.amLib = 0;
+  const [curto, longo] = M.elenco('fla').filter(j => !S.titulares.includes(j.id)), semCopa = M.elenco('cui')[0]; curto.les = 1; longo.les = 3; semCopa.les = 2;
   const ida = joga(l => { l.expulsos.push(expulso.id); l.amarelos.push(amarelado.id); });
   assert.ok(ida.copa && ida.resumo.itens.some(x => x.includes('no próximo jogo da Libertadores')), 'o aviso diz em qual competição');
   assert.deepStrictEqual([expulso.susp, expulso.suspLib, amarelado.am, amarelado.amLib], [0, 1, 2, 1], 'cartão da Libertadores não conta na liga');
   assert.ok(!M.copaAgora() && !M.suspenso(expulso), 'expulso na Libertadores joga a rodada da liga');
-  joga(l => { l.expulsos.push(amarelado.id); }); assert.ok(M.suspenso(amarelado) && expulso.suspLib === 1, 'a rodada da liga não cumpre a suspensão da Libertadores');
+  assert.deepStrictEqual([curto.les, longo.les, semCopa.les], [0, 2, 2], 'o jogo da Libertadores conta para a lesão de quem está nela');
+  joga(l => { l.expulsos.push(amarelado.id); }); assert.strictEqual(longo.les, 1, 'e a rodada da liga também conta'); assert.ok(M.suspenso(amarelado) && expulso.suspLib === 1, 'a rodada da liga não cumpre a suspensão da Libertadores');
   while (!M.copaAgora()) joga();
   amarelado.susp = 1; assert.ok(M.suspenso(expulso) && !M.suspenso(amarelado), 'na volta é o contrário: fica fora só quem foi expulso na Libertadores');
   joga(); assert.deepStrictEqual([expulso.suspLib, amarelado.susp], [0, 1], 'a suspensão é cumprida no jogo da própria competição');
@@ -429,6 +431,7 @@ for (const [conf, fim] of [[25, null], [12, 'demitido']]) {
   for (let i = 0; i < total; i++) conta[M.cobranca(M.cantoSorteado(), M.cantoSorteado(), 78, 78)]++;
   assert.ok(conta.gol / total > .7 && conta.gol / total < .8, 'cerca de 75% das cobranças viram gol');
   assert.ok(Array.from({ length:200 }, () => M.cobranca('ea', 'db', 60, 90)).every(r => r !== 'defesa'), 'goleiro no lado errado nunca defende');
+  for (const canto of ['ea', 'eb', 'm', 'da', 'db']) assert.ok(Array.from({ length:500 }, () => M.cobranca(canto, canto, 99, 40)).every(r => r === 'defesa'), 'goleiro que acerta o canto sempre defende');
   for (const canto of ['ea', 'eb', 'm']) {
     let gols = 0; for (let i = 0; i < 20000; i++) gols += M.cobranca(canto, M.cantoSorteado(), 78, 78) === 'gol';
     assert.ok(gols / 20000 > .7 && gols / 20000 < .8, 'nenhum canto é muito melhor que os outros: ' + canto);

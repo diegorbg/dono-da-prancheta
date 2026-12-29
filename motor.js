@@ -750,7 +750,7 @@ function fechaDiaDaCopa(partidas) {
   const resumo = { itens:[] }, fase = faseDaCopa();
   for (const P of partidas) {
     const c = P.copa, lados = [P.a, P.b];
-    lados.flatMap(l => elenco(l.clube)).forEach(j => { if (j.suspLib) j.suspLib--; });
+    lados.flatMap(l => elenco(l.clube)).forEach(j => { if (j.suspLib) j.suspLib--; if (j.les) j.les--; }); // lesão conta em qualquer jogo
     lados.forEach(l => contaElenco(l, 'amLib', 'suspLib'));
     registraConfronto(P);
     const eu = lados.find(l => l.clube === S.meu);
@@ -938,9 +938,10 @@ const cantoSorteado = () => sorteia(Object.keys(CANTOS));
 
 // O que acontece numa cobrança: 'gol' ou 'defesa'. A bola sempre vai no canto escolhido
 function cobranca(bola, pulo, forcaBatedor, forcaGoleiro) {
-  const alto = bola[1] === 'a', mesmoLado = bola !== 'm' && bola[0] === pulo[0];
-  // Chance de o goleiro defender. No meio, quem pulou embaixo ainda pode salvar com o pé
-  const chance = bola === pulo ? (alto ? .8 : .9) : mesmoLado ? .35 : bola === 'm' && pulo[1] === 'b' ? .12 : 0;
+  if (bola === pulo) return 'defesa'; // acertou o canto, defendeu: sem sorteio
+  const mesmoLado = bola !== 'm' && bola[0] === pulo[0];
+  // Errou o canto: ainda pode defender se foi para o lado certo ou, na bola no meio, com o pé
+  const chance = mesmoLado ? .35 : bola === 'm' && pulo[1] === 'b' ? .12 : 0;
   return chance && Math.random() < limita(chance + (forcaGoleiro - forcaBatedor) / 100, .03, .97) ? 'defesa' : 'gol';
 }
 

@@ -771,7 +771,6 @@ function pulaGoleiro(u) {
   // Distância do meio do corpo até as luvas: é o que falta para a mão, e não a barriga, chegar no canto
   let gx = x - lado * (alto ? 5.3 : 6.6), gy = y + (!lado ? 11.5 : alto ? 8.3 : 2.8);
   if (comPe) { gx = 50 + lado * 6; gy = 41; } // caiu para o lado e salvou com a perna
-  else if (u.r === 'gol' && u.bola === u.pulo) { gx -= lado * 4; gy += 5; } // foi no canto certo, mas não alcançou
   const g = $('goleiro'), giro = lado * (alto ? 52 : 78);
   Object.entries({ x:gx + '%', y:gy + '%', giro:giro + 'deg', 'x-chao':gx + lado * 1.5 + '%', 'y-chao':(lado ? 56.5 : 47.5) + '%', 'giro-chao':lado * 86 + 'deg' }).forEach(([k, v]) => g.style.setProperty('--' + k, v));
   g.className = 'goleiro pula ' + (lado < 0 ? 'pra-esq' : lado > 0 ? 'pra-dir' : 'reto');
