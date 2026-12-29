@@ -131,13 +131,12 @@ const TEXTO_FASE = {
 const etiquetaDaFase = fase => fase ? `<span class="fase ${fase}">${TEXTO_FASE[fase][0]}</span>` : '';
 const rotuloJogar = () => noMundial() ? 'Jogar a Copa' : copaAgora() ? 'Jogar a Libertadores' : 'Jogar a rodada';
 
-// Só aparece em ano de Copa: diz quando vem o convite, ou qual seleção você dirige
+// Diz quando vem o convite, ou qual seleção você dirige
 function cartaoDaCopa() {
-  if (!anoDeCopa()) return '';
   const s = S.selecao && daCopa(S.selecao);
   const texto = s ? `<b>Você é o técnico da seleção: ${esc(s.n)}</b><span class="mut">A Copa começa depois da rodada ${RODADAS}.</span>`
-    : S.rodada < RODADA_SELECAO ? `<b>${+S.ano} é ano de Copa do Mundo</b><span class="mut">As seleções escolhem técnico depois da rodada ${RODADA_SELECAO}. Com confiança ${CONF_CONVITE} ou mais, as melhores podem chamar você; a partir de ${CONF_VAGA}, as mais modestas.</span>`
-    : '<b>Você está fora desta Copa</b><span class="mut">A próxima chance é daqui a 4 anos.</span>';
+    : S.rodada < RODADA_SELECAO ? `<b>Copa do Mundo de ${+S.ano}</b><span class="mut">As seleções escolhem técnico depois da rodada ${RODADA_SELECAO}. Com confiança ${CONF_CONVITE} ou mais, as melhores podem chamar você; a partir de ${CONF_VAGA}, as mais modestas.</span>`
+    : '<b>Você está fora desta Copa</b><span class="mut">A próxima chance é na temporada que vem.</span>';
   return `<section class="card solto ano-copa">${s ? camisa(s) : icone('tabela')}<div>${texto}</div></section>`;
 }
 

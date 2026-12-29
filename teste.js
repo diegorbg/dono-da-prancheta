@@ -387,15 +387,15 @@ for (const [conf, fim] of [[25, null], [12, 'demitido']]) {
   }
   assert.ok(!M.elencoDaSelecao('BRA').some(j => j.n === 'Neymar'), 'aos 50 o Neymar já parou');
   assert.ok(Math.abs(nivel() - nivel0) < 2.5, `o nível das seleções se mantém (${nivel0.toFixed(1)} para ${nivel().toFixed(1)})`);
-  // Convite: só depois da rodada 35 de um ano de Copa, e a confiança decide quem chama
+  // Convite: só depois da rodada 35, em qualquer temporada, e a confiança decide quem chama
   const boas = SEL.filter(s => !s.f).map(s => s.id).sort((a, b) => M.forcaDaSelecao(b) - M.forcaDaSelecao(a)).slice(0, 12);
   const chama = (ano, rodada, conf) => { Object.assign(S, { ano, rodada, conf, fim:null, selecao:null, convitesSel:[] }); M.geraConvitesDaSelecao(); return S.convitesSel; };
   for (let i = 0; i < 30; i++) {
-    const alta = chama(2030, 35, 87), media = chama(2034, 35, 86);
+    const alta = chama(2030, 35, 87), media = chama(2031, 35, 86);
     assert.ok(alta.length === 2 && alta[0] !== alta[1] && alta.every(id => boas.includes(id)), 'com 87, duas seleções boas chamam');
     assert.ok(media.length === 2 && media.every(id => !boas.includes(id) && !SEL.find(s => s.id === id).f), 'com 86, chamam as mais modestas das que convidam');
   }
-  assert.deepStrictEqual([chama(2030, 35, 39), chama(2031, 35, 95), chama(2027, 35, 95), chama(2030, 34, 95)], [[], [], [], []], 'sem confiança, fora do ano ou da rodada, ninguém chama');
+  assert.deepStrictEqual([chama(2030, 35, 39), chama(2030, 34, 95)], [[], []], 'sem confiança ou fora da rodada, ninguém chama');
   const clube = S.meu; chama(2030, 35, 90); M.aceitaSelecao(S.convitesSel[0]);
   assert.ok(S.selecao && S.meu === clube && !S.convitesSel.length, 'aceitar a seleção não tira o técnico do clube');
 
@@ -461,6 +461,15 @@ for (const [conf, fim] of [[25, null], [12, 'demitido']]) {
     }
   }
   assert.ok(vistas.size >= 5, 'campanhas variadas: ' + [...vistas]);
+  // Uma Copa por temporada: quatro seguidas na mesma carreira, desde a primeira
+  M.novoJogo(TODOS, 'nau'); M.completaSelecoes(SEL, TODOS); const C = M.estado();
+  for (let k = 0; k < 4; k++) {
+    C.rodada = 35; C.conf = 90; M.geraConvitesDaSelecao(); assert.strictEqual(C.convitesSel.length, 2, 'todo ano tem convite');
+    M.aceitaSelecao(C.convitesSel[0]); C.rodada = M.RODADAS; C.fim = 'temporada'; M.comecaMundial();
+    while (!C.fim) { C.titulares = M.escalaAuto(C.meu, C.formacao); M.simulaDiaDoMundial(); }
+    M.voltaAoClube(); if (C.posCopa) M.decideDepoisDaCopa('');
+  }
+  assert.deepStrictEqual([C.ano, C.meu, C.copas.map(c => c.ano)], [2031, 'nau', [2027, 2028, 2029, 2030]], 'uma Copa em cada temporada');
   console.log('Copa do Mundo, mata-mata: certo.');
 }
 

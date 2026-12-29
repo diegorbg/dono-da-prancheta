@@ -10,7 +10,6 @@ const CONF_VAGA = 40; // confiança para ser chamado por um clube que acabou de 
 const CONF_DEMISSAO = 10; // com esta confiança ou menos, o técnico é demitido
 const PESO_DERROTA = 4, PESO_CRISE = 3; // confiança perdida por derrota, e a mais a partir da 3ª seguida
 const ESPERA_CONVITE = 6, FIM_CONVITE = 5; // rodadas entre um convite e outro, e quantas precisam faltar para o fim
-const PRIMEIRA_COPA = 2030; // a Copa do Mundo é de 4 em 4 anos, depois da última rodada da liga
 const RODADA_SELECAO = 35; // depois desta rodada, as seleções chamam o técnico
 const SELECOES_BOAS = 12; // quantas das que convidam só chamam quem tem CONF_CONVITE; as outras aceitam menos
 const MAX_CONVITES = 3; // quantos clubes podem chamar o técnico ao mesmo tempo
@@ -186,8 +185,6 @@ function completaSelecoes(selecoes, clubes) {
   while (S.ano < hoje) { S.ano++; envelheceSelecoes(); }
 }
 
-const anoDeCopa = () => S.ano >= PRIMEIRA_COPA && (S.ano - PRIMEIRA_COPA) % 4 === 0;
-
 // A situação do técnico decide quem chama: com 87 ou mais, as seleções boas; de 40 a 86, as mais modestas
 function selecoesInteressadas() {
   const daMelhorParaPior = [...queConvidam].sort((a, b) => forcaDaSelecao(b) - forcaDaSelecao(a));
@@ -195,9 +192,10 @@ function selecoesInteressadas() {
   if (S.conf >= CONF_VAGA) return daMelhorParaPior.slice(SELECOES_BOAS);
   return [];
 }
+// A Copa do Mundo é em toda temporada, depois da última rodada da liga.
 // S.convitesSel guarda até duas seleções que chamaram; S.selecao, a que o técnico aceitou
 function geraConvitesDaSelecao() {
-  if (!S.sel || S.fim || S.selecao || !anoDeCopa() || S.rodada !== RODADA_SELECAO) return;
+  if (!S.sel || S.fim || S.selecao || S.rodada !== RODADA_SELECAO) return;
   S.convitesSel = mistura(selecoesInteressadas()).slice(0, 2);
 }
 // O técnico continua no clube e passa a dirigir também a seleção
@@ -878,4 +876,4 @@ function bate(D, { batedor, bola = cantoSorteado(), pulo = cantoSorteado() } = {
 const placarDosPenaltis = (D, P) => [P.a, P.b].map(l => golsDe(D.lados.find(x => x.l === l)));
 function simulaPenaltis(P, D = novaDisputa(P)) { while (!acabouDisputa(D)) bate(D); return placarDosPenaltis(D, P); }
 
-if (typeof module !== 'undefined') module.exports = { novoJogo, novaPartida, minuto, fechaRodada, classificacao, escalaAuto, encaixa, salvaEscalacao, usaSalva, mudaFormacaoNoJogo, geraConvites, demiteTecnicos, completaCopa, copaAgora, partidasDaCopa, placarSomado, vaiAosPenaltis, fechaDiaDaCopa, cobranca, cantoSorteado, novaDisputa, bate, acabouDisputa, placarDosPenaltis, simulaPenaltis, idade, evolui, passaOAno, completaIdades, completaSelecoes, anoDeCopa, geraConvitesDaSelecao, aceitaSelecao, recusaSelecoes, elencoDaSelecao, convocados, tituloSemFesta, festeja, faseDoTime, setores,  comecaMundial, noMundial, partidasDoMundial, classificaGrupo, passaramDoGrupo, fechaDiaDoMundial, simulaDiaDoMundial, completaMundial, meuMataMata, campanhaNaCopa, esperadoNaCopa, voltaAoClube, decideDepoisDaCopa, trocaDeMundo, forcaDaSelecao, leJogador, recusaConvites, viraTemporada, elenco, posicao, valor, assume, numerosDaCarreira, podeComecar, estado:() => S, RODADAS };
+if (typeof module !== 'undefined') module.exports = { novoJogo, novaPartida, minuto, fechaRodada, classificacao, escalaAuto, encaixa, salvaEscalacao, usaSalva, mudaFormacaoNoJogo, geraConvites, demiteTecnicos, completaCopa, copaAgora, partidasDaCopa, placarSomado, vaiAosPenaltis, fechaDiaDaCopa, cobranca, cantoSorteado, novaDisputa, bate, acabouDisputa, placarDosPenaltis, simulaPenaltis, idade, evolui, passaOAno, completaIdades, completaSelecoes, geraConvitesDaSelecao, aceitaSelecao, recusaSelecoes, elencoDaSelecao, convocados, tituloSemFesta, festeja, faseDoTime, setores,  comecaMundial, noMundial, partidasDoMundial, classificaGrupo, passaramDoGrupo, fechaDiaDoMundial, simulaDiaDoMundial, completaMundial, meuMataMata, campanhaNaCopa, esperadoNaCopa, voltaAoClube, decideDepoisDaCopa, trocaDeMundo, forcaDaSelecao, leJogador, recusaConvites, viraTemporada, elenco, posicao, valor, assume, numerosDaCarreira, podeComecar, estado:() => S, RODADAS };

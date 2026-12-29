@@ -43,10 +43,8 @@ function testaFinalDaCopa(simula) {
   elenco(S.meu).forEach(j => { j.en = 100; j.susp = 0; j.les = 0; }); S.titulares = escalaAuto(S.meu, S.formacao);
 }
 
-// Vai até a rodada 35 de 2030 e recebe o convite. ?teste=selecao&conf=60 mostra quem chama com 60 de confiança
+// Vai até a rodada 35 e recebe o convite. ?teste=selecao&conf=60 mostra quem chama com 60 de confiança
 function testaConvite(simula, ate) {
-  while (S.ano < PRIMEIRA_COPA) { S.ano++; S.ultima = {}; passaOAno(); }
-  S.ultima = null; iniciaTemporada();
   while (S.rodada < ate) {
     S.conf = 60; S.titulares = escalaAuto(S.meu, S.formacao);
     if (copaAgora()) fechaDiaDaCopa(simula(partidasDaCopa()));
