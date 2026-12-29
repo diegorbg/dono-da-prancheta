@@ -109,7 +109,9 @@ function desenha() {
   guarda();
 }
 
-const selo = j => promessa(j) ? ' <span class="joia" title="Jovem com muito a crescer">Promessa</span>' : '';
+// Aviso de aposentadoria: vermelho na última temporada, dourado se ainda faltam uma ou duas
+const seloFim = j => { const n = temporadasQueFaltam(j); return n ? ` <span class="fim-carreira ${n === 1 ? 'ultima' : ''}">${n === 1 ? 'Última temporada' : `Aposenta em ${n} temporadas`}</span>` : ''; };
+const selo = j => promessa(j) ? ' <span class="joia" title="Jovem com muito a crescer">Promessa</span>' : seloFim(j);
 const status = j => j.les ? `<span class="ruim">Lesão, ${+j.les} rod.</span>` : j.susp ? '<span class="ruim">Suspenso</span>' : barra(j.en);
 const botoes = (a, obj, atual) => Object.entries(obj).map(([k, t]) => `<button data-a="${a}" data-v="${k}" class="${k === atual ? 'on' : ''}" aria-pressed="${k === atual}">${t}</button>`).join('');
 const nomesEstilo = Object.fromEntries(Object.entries(ESTILOS).map(([k, v]) => [k, v[0]]));
@@ -475,7 +477,7 @@ function telaMercado() {
   ${aviso ? `<p class="aviso">${esc(aviso)}</p>` : ''}
   ${S.propostas.length ? card('Propostas na mesa', S.propostas.map((p, i) => `<div class="lin proposta"><span class="cresce">${esc(S.clubes[p.c].n)} oferece <b class="ouro">${din(p.v)}</b> por <b>${esc(S.jog[p.j].n)}</b> <span class="mut">força ${+S.jog[p.j].f}, vale ${din(valor(S.jog[p.j]))}</span></span><span class="row"><button class="go" data-a="vende" data-v="${i}">Vender</button><button data-a="recusa" data-v="${i}">Recusar</button></span></div>`).join(''), '', 'destaque') : ''}
   <div class="meio-a-meio">${card('Contratar', `<div class="filtros"><input id="fq" placeholder="Nome ou clube" aria-label="Buscar por nome ou clube" value="${esc(filtro.q)}"><select id="fpos" aria-label="Posição"><option value="">Posição</option>${POS.map(p => `<option ${p === filtro.pos ? 'selected' : ''}>${p}</option>`).join('')}</select><input id="fmax" type="number" min="0" inputmode="decimal" placeholder="Até R$ mi" aria-label="Preço máximo em milhões" value="${esc(filtro.max)}"></div><div id="achados">${listaMercado()}</div>`)}
-  ${card('Vender', `<p class="mut">A venda é na hora, pelo valor do jogador. Às vezes um clube oferece mais por alguém do seu time.</p>${meus.map((j, i) => `${i && meus[i - 1].pos === j.pos ? '' : `<h3 class="posicao">${nomes[j.pos]}</h3>`}<div class="lin"><span class="tag">${esc(j.pos)}</span><span class="cresce">${esc(j.n)} <span class="mut">força ${+j.f}, ${din(valor(j))}</span></span><button data-a="querVender" data-v="${+j.id}" class="curto" aria-label="Vender ${esc(j.n)}">Vender</button></div>`).join('')}`)}</div>`;
+  ${card('Vender', `<p class="mut">A venda é na hora, pelo valor do jogador. Às vezes um clube oferece mais por alguém do seu time.</p>${meus.map((j, i) => `${i && meus[i - 1].pos === j.pos ? '' : `<h3 class="posicao">${nomes[j.pos]}</h3>`}<div class="lin"><span class="tag">${esc(j.pos)}</span><span class="cresce">${esc(j.n)} <span class="mut">força ${+j.f}, ${din(valor(j))}</span>${seloFim(j)}</span><button data-a="querVender" data-v="${+j.id}" class="curto" aria-label="Vender ${esc(j.n)}">Vender</button></div>`).join('')}`)}</div>`;
 }
 
 // ---------- Finanças ----------
@@ -491,9 +493,13 @@ function telaClube() {
 
 const dialogo = html => { $('dlg').innerHTML = html; if (!$('dlg').open) $('dlg').showModal(); };
 
+const fraseDoFim = j => {
+  const n = temporadasQueFaltam(j);
+  return !n ? '' : `<p class="aviso">${n === 1 ? `Esta é a última temporada dele. Ele se aposenta no fim de ${+j.ult}.` : `Ele joga esta temporada e mais ${n === 2 ? 'uma' : 'duas'}. Se aposenta no fim de ${+j.ult}.`}</p>`;
+};
 function negocia(id, msg = '') {
   const j = S.jog[id];
-  dialogo(`<h2>${esc(j.n)}</h2><p>${j.pos}, ${esc(S.clubes[j.clube].n)}. ${idade(j)} anos, força ${+j.f}, salário de ${din(salario(j))} por rodada.</p><p>O clube pede <b>${din(pedida(j))}</b>. Você tem ${din(S.clubes[S.meu].caixa)}.</p>${msg ? `<p class="aviso">${esc(msg)}</p>` : ''}<label for="lance">Sua oferta, em milhões de reais</label><input id="lance" type="number" step="0.1" min="0" value="${pedida(j)}"><div class="row"><button class="go" data-a="oferece" data-v="${+id}">Fazer oferta</button><button data-a="fecha">Fechar</button></div>`);
+  dialogo(`<h2>${esc(j.n)}</h2><p>${j.pos}, ${esc(S.clubes[j.clube].n)}. ${idade(j)} anos, força ${+j.f}, salário de ${din(salario(j))} por rodada.</p>${fraseDoFim(j)}<p>O clube pede <b>${din(pedida(j))}</b>. Você tem ${din(S.clubes[S.meu].caixa)}.</p>${msg ? `<p class="aviso">${esc(msg)}</p>` : ''}<label for="lance">Sua oferta, em milhões de reais</label><input id="lance" type="number" step="0.1" min="0" value="${pedida(j)}"><div class="row"><button class="go" data-a="oferece" data-v="${+id}">Fazer oferta</button><button data-a="fecha">Fechar</button></div>`);
 }
 
 // ---------- Rodada ao vivo ----------
@@ -842,7 +848,7 @@ function fimDeFase() {
     const serie = minhaSerie(), t = classificacao(serie), pos = posicao(S.meu), art = artilheiros(serie)[0], nome = x => esc(S.clubes[x.id].n);
     const sobem = classificacao('B').slice(0, SOBEM), caem = classificacao('A').slice(-SOBEM), subiu = serie === 'B' && pos <= SOBEM;
     const manchete = pos === 1 ? `Campeão da ${nomeSerie(serie)}!` : subiu ? 'Subiu para a Série A!' : `Fim da ${nomeSerie(serie)} ${+S.ano}`;
-    dialogo(`<h2>${manchete}</h2><p>Você terminou em <b>${pos}º lugar</b>. A meta era o ${+S.meta}º.${pos === 1 && subiu ? ' O clube está na Série A!' : ''}</p><p>Campeão: <b>${nome(t[0])}</b>, com ${t[0].p} pontos.${art ? ` Artilheiro: ${esc(art.n)}, com ${+art.gols} gols.` : ''}</p><p><b class="bom">Sobem:</b> ${sobem.map(nome).join(', ')}.</p><p><b class="ruim">Caem:</b> ${caem.map(nome).join(', ')}.</p><button class="go" data-a="${pos > 16 ? 'cai' : S.selecao ? 'mundial' : 'vira'}">${pos > 16 ? 'Encarar a diretoria' : S.selecao ? 'Ir para a Copa do Mundo' : 'Começar ' + (S.ano + 1)}</button>`);
+    dialogo(`<h2>${manchete}</h2><p>Você terminou em <b>${pos}º lugar</b>. A meta era o ${+S.meta}º.${pos === 1 && subiu ? ' O clube está na Série A!' : ''}</p><p>Premiação pela posição: ${premioDaLiga(minhaSerie(), pos) ? `<b class="ouro">${din(premioDaLiga(minhaSerie(), pos))}</b> para o caixa do clube.` : 'os rebaixados da Série A não recebem.'}</p><p>Campeão: <b>${nome(t[0])}</b>, com ${t[0].p} pontos.${art ? ` Artilheiro: ${esc(art.n)}, com ${+art.gols} gols.` : ''}</p><p><b class="bom">Sobem:</b> ${sobem.map(nome).join(', ')}.</p><p><b class="ruim">Caem:</b> ${caem.map(nome).join(', ')}.</p><button class="go" data-a="${pos > 16 ? 'cai' : S.selecao ? 'mundial' : 'vira'}">${pos > 16 ? 'Encarar a diretoria' : S.selecao ? 'Ir para a Copa do Mundo' : 'Começar ' + (S.ano + 1)}</button>`);
   }
 }
 
@@ -960,7 +966,7 @@ function iniciaTeste() {
   barra.innerHTML = `<b>Modo de teste</b><span>Não mexe na sua carreira.</span>${Object.entries(TESTES).map(([k, t]) => `<a href="?teste=${k}" class="${k === modoTeste ? 'on' : ''}">${t}</a>`).join('')}<a href="?">Sair do teste</a>`;
   document.body.prepend(barra);
   preparaTeste(modoTeste, TODOS); aba = 'visao'; desenha();
-  if (['selecao', 'campeao', 'copa'].includes(modoTeste)) return fimDeFase();
+  if (['selecao', 'campeao', 'brasileirao', 'copa'].includes(modoTeste)) return fimDeFase();
   if (modoTeste !== 'penaltis') return;
   comeca(); clearTimeout(L.timer);
   for (let i = 0; i < 90; i++) L.ps.filter(p => p !== L.P).forEach(minuto);

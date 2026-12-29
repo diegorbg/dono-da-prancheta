@@ -62,7 +62,7 @@ function temporadaPronta(meu, campeao, lanterna) {
   const caixa = S.clubes.fla.caixa;
   M.viraTemporada();
   assert.deepStrictEqual(S.titulos, [{ ano:2027, serie:'A' }], 'o campeão ganha um título, uma vez só');
-  assert.strictEqual(S.clubes.fla.caixa, caixa + 30, 'o 1º lugar recebe 30 milhões, uma vez só');
+  assert.strictEqual(S.clubes.fla.caixa, caixa + 48.1, 'o 1º lugar recebe 48,1 milhões, uma vez só');
   assert.strictEqual(S.conf, 54, 'a confiança sobe 2 por posição acima da meta');
   assert.strictEqual(S.ano, 2028, 'o ano avança');
   assert.strictEqual(S.rodada, 0, 'a rodada volta ao começo');
@@ -83,7 +83,7 @@ function temporadaPronta(meu, campeao, lanterna) {
   M.viraTemporada();
   assert.strictEqual(S.meu, 'fla', 'o usuário comanda o clube novo');
   assert.deepStrictEqual(S.titulos, [], 'o título do clube novo não é do usuário');
-  assert.strictEqual(S.clubes.vil.caixa, antigo + 1.5, 'a premiação do 20º lugar vai para o clube antigo');
+  assert.strictEqual(S.clubes.vil.caixa, antigo, 'o clube antigo, em 20º na Série A, não recebe premiação');
   assert.strictEqual(S.clubes.fla.caixa, novo, 'o clube novo não recebe premiação pela campanha do usuário');
   assert.strictEqual(S.conf, 50, 'a confiança no clube novo começa em 50');
   assert.deepStrictEqual(S.tecnico.passagens.map(p => [p.clube, p.ano]), [['vil', 2027], ['fla', 2028]], 'a troca de clube abre uma passagem nova');
@@ -249,6 +249,16 @@ for (const [conf, fim] of [[25, null], [12, 'demitido']]) {
   console.log('Titulares e reservas: certo.');
 }
 
+// ---------- Premiação da liga ----------
+{
+  const paga = (serie, pos) => M.premioDaLiga(serie, pos);
+  assert.deepStrictEqual([paga('A', 1), paga('A', 16), paga('A', 17), paga('A', 20), paga('B', 1), paga('B', 20)], [48.1, 16.3, 0, 0, 10, .5], 'prêmio por posição');
+  for (const s of ['A', 'B']) for (let p = 2; p <= 20; p++) assert.ok(paga(s, p) <= paga(s, p - 1), 'quem termina acima nunca recebe menos');
+  M.novoJogo(CLUBES, 'fla'); const S = M.estado(); S.rodada = 38; S.fim = 'temporada'; const pos = M.posicao('fla'), caixa = S.clubes.fla.caixa; M.viraTemporada();
+  assert.ok(Math.abs(S.clubes.fla.caixa - caixa - paga('A', pos)) < 1e-9, 'o prêmio entra no caixa uma vez só');
+  console.log('Premiação da liga: certo.');
+}
+
 // ---------- Venda na hora ----------
 {
   M.novoJogo(CLUBES, 'nau'); const S = M.estado(), time = () => M.elenco('nau'), j = time().find(x => x.pos === 'ATA'), caixa = S.clubes.nau.caixa, preco = M.valor(j);
@@ -315,7 +325,7 @@ for (const [conf, fim] of [[25, null], [12, 'demitido']]) {
   M.novoJogo(CLUBES, 'nau');
   const S = M.estado(), js = () => Object.values(S.jog), total = js().length;
   const garoto = M.elenco('nau').find(j => j.pos === 'ATA'), velho = M.elenco('nau').find(j => j.pos === 'MEI');
-  Object.assign(garoto, { nasc:2009, f:65, pot:85 }); Object.assign(velho, { nasc:1980 });
+  Object.assign(garoto, { nasc:2009, f:65, pot:85 }); Object.assign(velho, { nasc:1980, ult:0 });
   const media0 = js().reduce((s, j) => s + j.f, 0) / total;
   S.ultima = {}; S.ano++; M.passaOAno();
   assert.ok(!S.jog[velho.id], 'aos 48 ninguém mais joga');
@@ -405,6 +415,19 @@ for (const [conf, fim] of [[25, null], [12, 'demitido']]) {
     assert.strictEqual(new Set(ids.slice(0, 11)).size, Math.min(ids.length, 11), 'ninguém bate duas vezes antes de todos baterem');
   }
   console.log('Pênaltis convertidos:', Math.round(conta.gol / total * 100) + '%');
+}
+{
+  // O ano da aposentadoria é avisado antes, e o jogo cumpre
+  M.novoJogo(CLUBES, 'nau'); const V = M.estado(), veteranos = Object.values(V.jog).filter(j => M.idade(j) >= 30).map(j => ({ id:j.id, n:j.n, ult:j.ult }));
+  assert.ok(veteranos.length > 200 && veteranos.every(v => v.ult >= 2027) && Object.values(V.jog).every(j => M.idade(j) >= 30 || !j.ult), 'todo veterano já tem o último ano marcado');
+  const jogaMais = (nasc, ult) => M.temporadasQueFaltam({ nasc, ult }); assert.deepStrictEqual([2027, 2028, 2029, 2030, undefined].map(u => jogaMais(1990, u)), [1, 2, 3, 0, 0], 'avisa nas três últimas temporadas');
+  for (let a = 0; a < 6; a++) {
+    V.ano++; V.ultima = {}; M.passaOAno();
+    veteranos.forEach(v => { const j = V.jog[v.id]; assert.strictEqual(!!j && j.n === v.n, v.ult >= V.ano, 'para exatamente no fim do ano avisado'); });
+  }
+  M.novoJogo(CLUBES, 'nau'); const A = M.estado(); Object.values(A.jog).forEach(j => { delete j.ult; }); M.completaIdades(CLUBES);
+  assert.ok(Object.values(A.jog).filter(j => M.idade(j) >= 30).every(j => j.ult >= 2027), 'jogo salvo antigo ganha o ano da aposentadoria');
+  console.log('Aviso de aposentadoria: certo.');
 }
 
 // ---------- Seleções ----------

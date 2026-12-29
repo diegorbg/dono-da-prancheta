@@ -18,6 +18,7 @@ Jogo de técnico de futebol para navegador, feito com HTML, CSS e JavaScript pur
 - Libertadores em mata-mata com 16 clubes, e pênaltis em que você escolhe o canto
 - Copa do Mundo com 48 seleções, no fim de toda temporada: convite, fase de grupos, mata-mata e propostas de clubes depois dela
 - Duas escalações salvas, titulares e reservas, para poupar o time quando o técnico quiser
+- Aviso de aposentadoria: o jogo mostra quantas temporadas cada veterano ainda joga
 - Fase do time: vitórias seguidas embalam, derrotas abatem, e a torcida cobra reação
 - Reputação do técnico, de Iniciante a Elite
 - Convites de outros clubes para o técnico que faz um bom trabalho
@@ -41,7 +42,7 @@ node teste.js
 | `estilo.css` | Visual: cores, espaços, componentes e telas menores |
 | `elencos.js` | Dados da Série A: clubes, estádios e jogadores |
 | `elencos-b.js` | Dados da Série B |
-| `modo-teste.js` | Abre direto num momento do jogo: `index.html?teste=oitavas`, `penaltis`, `final`, `campeao`, `selecao`, `copa` ou `finalcopa` |
+| `modo-teste.js` | Abre direto num momento do jogo: `index.html?teste=oitavas`, `penaltis`, `final`, `campeao`, `brasileirao`, `selecao`, `copa` ou `finalcopa` |
 | `elencos-lib.js` | Dados dos clubes de fora do Brasil na Libertadores |
 | `motor.js` | Regras: tabela, simulação, mercado e finanças |
 | `som.js` | Vinheta de gol e apito do juiz, feitos pelo navegador |

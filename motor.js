@@ -3,7 +3,10 @@ const POS = ['GOL', 'DEF', 'MEI', 'ATA'];
 const FORMACOES = { '4-4-2':[4,4,2], '4-3-3':[4,3,3], '3-5-2':[3,5,2], '4-5-1':[4,5,1], '5-3-2':[5,3,2], '3-4-3':[3,4,3], '5-4-1':[5,4,1] };
 const ESTILOS = { def:['Defensivo', .78], eq:['Equilibrado', 1], ofe:['Ofensivo', 1.25] };
 const SOBEM = 4; // quantos clubes trocam de série por temporada
-const PREMIO = { A:1.5, B:.5 }; // em milhões, por posição acima do último
+// Prêmio no fim do campeonato, em milhões, do 1º lugar para baixo.
+// Série A: valores de 2024 publicados pela imprensa; os 4 rebaixados não recebem. Série B: escala criada para o jogo
+const PREMIO_A = [48.1, 45.7, 43.3, 40.9, 38.5, 36.1, 33.7, 31.3, 28.8, 26.4, 20.7, 19.2, 17.8, 17.3, 16.8, 16.3];
+const premioDaLiga = (serie, pos) => serie === 'A' ? PREMIO_A[pos - 1] || 0 : (21 - pos) * .5;
 const NIVEL_INICIAL = 75; // clubes deste nível para cima não aceitam técnico estreante
 const CONF_CONVITE = 87; // confiança para clubes melhores chamarem o técnico
 const CONF_VAGA = 40; // confiança para ser chamado por um clube que acabou de demitir o técnico
@@ -54,6 +57,7 @@ function novoJogo(clubes, meu, nome = 'Treinador') {
   S = { v:2, ano:2027, rodada:0, meu, clubes:{}, jog:{}, conf:55, estilo:'eq', formacao:'4-3-3', titulares:[], titulos:[], propostas:[], recusas:{}, extrato:[], fim:null, ultima:null, salva:null, convites:[], espera:0, semTecnico:[], demissoes:{} };
   S.tecnico = { nome, passagens:[novaPassagem(meu, S.ano)] };
   clubes.forEach(insereClube);
+  marcaAposentadorias();
   iniciaTemporada();
   return S;
 }
@@ -89,6 +93,7 @@ function completaIdades(clubes) {
     j.nasc = d.nasc || nascEstimado(j.f, S.clubes[j.clube].base);
     j.pot = Math.max(j.f, d.pot || potencial(j.f, idade(j)));
   }
+  marcaAposentadorias();
 }
 
 // Goleiro dura mais: conta como se fosse 3 anos mais novo na queda e na aposentadoria
@@ -103,7 +108,19 @@ function evolui(j) {
 }
 
 const CHANCE_PARAR = { 34:.1, 35:.25, 36:.4, 37:.6, 38:.8 };
-const vaiParar = j => { const i = idadeDeCampo(j); return i > 38 || Math.random() < (CHANCE_PARAR[i] || 0); };
+const chanceDeParar = i => i > 38 ? 1 : CHANCE_PARAR[i] || 0;
+const vaiParar = j => Math.random() < chanceDeParar(idadeDeCampo(j));
+// Nos clubes, a decisão sai antes, para o técnico poder se planejar: j.ult é o último ano em que o jogador entra em campo.
+// Vale para quem tem 30 anos ou mais. Jogos salvos antigos ganham esse campo ao abrir
+function marcaAposentadorias() {
+  for (const j of Object.values(S.jog)) if (!j.ult && idade(j) >= VETERANO) {
+    let ano = S.ano;
+    while (Math.random() >= chanceDeParar(idadeDeCampo(j) + ano + 1 - S.ano)) ano++;
+    j.ult = ano;
+  }
+}
+// Quantas temporadas ele ainda joga, contando esta. Só avisa quando faltam três ou menos; antes disso, 0
+const temporadasQueFaltam = j => j.ult && j.ult - S.ano < 3 ? Math.max(1, j.ult - S.ano + 1) : 0;
 
 const NOMES = 'Caio,Davi,Enzo,Felipe,Gustavo,Heitor,Igor,João Pedro,Kauê,Lucas,Matheus,Nicolas,Otávio,Pedro,Rafael,Ryan,Samuel,Thiago,Vitor,Wesley,Yuri,Breno,Danilo,Erick,Guilherme,Luan,Murilo,Renan,Bernardo,Arthur'.split(',');
 const SOBRENOMES = 'Almeida,Barros,Cardoso,Dias,Esteves,Farias,Gomes,Lacerda,Macedo,Nogueira,Pacheco,Queiroz,Ramalho,Sampaio,Tavares,Vasconcelos,Xavier,Bastos,Cunha,Duarte,Freitas,Guedes,Leal,Moura,Peixoto,Rezende,Siqueira,Teles,Viana,Borges'.split(',');
@@ -120,13 +137,14 @@ function passaOAno() {
   const pararam = [], subiram = [];
   for (const j of Object.values(S.jog)) {
     evolui(j);
-    if (!vaiParar(j)) continue;
+    if (j.ult ? j.ult >= S.ano : !vaiParar(j)) continue;
     delete S.jog[j.id];
     const novo = revela(j.clube, j.pos);
     if (j.clube === S.meu || j.f >= 78) pararam.push({ n:j.n, clube:j.clube, idade:idade(j) });
     if (j.clube === S.meu) subiram.push(novo.id);
   }
   S.ultima.pararam = pararam; S.ultima.subiram = subiram;
+  marcaAposentadorias();
   if (S.sel) envelheceSelecoes();
 }
 
@@ -626,7 +644,7 @@ function fechaCampanha() {
   const pos = posicao(S.meu), serie = S.clubes[S.meu].serie;
   if (pos === 1) { S.titulos.push({ ano:S.ano, serie }); passagemAtual().titulos.push(S.ano); }
   if (cumpriuNaA()) S.tecnico.metas = (S.tecnico.metas || 0) + 1;
-  lanca('Premiação: ' + pos + 'º lugar', (21 - pos) * PREMIO[serie]);
+  lanca('Premiação: ' + pos + 'º lugar', premioDaLiga(serie, pos));
   S.conf = limita(S.conf + (S.meta - pos) * 2, 35, 85);
   S.campanhaFechada = true;
 }
@@ -674,7 +692,7 @@ function assume(id) {
 const VAGAS_LIB = 4; // quantos da Série A se classificam para o ano seguinte
 const FASES = ['Oitavas de final', 'Quartas de final', 'Semifinal', 'Final'];
 const DATAS_LIB = [14, 16, 20, 22, 26, 28, 33]; // depois de qual rodada da liga cai cada dia: ida e volta de cada fase, e a final
-const PREMIO_FASE = [3, 4, 6, 8], PREMIO_LIB = 20; // em milhões: por chegar a cada fase, e pelo título
+const PREMIO_FASE = [3, 4, 6, 8], PREMIO_LIB = 50; // em milhões: por chegar a cada fase, e pelo título
 
 const mistura = v => { const r = [...v]; for (let i = r.length - 1; i > 0; i--) { const k = Math.floor(Math.random() * (i + 1)); [r[i], r[k]] = [r[k], r[i]]; } return r; };
 // Confronto: a joga em casa primeiro. jogos guarda [gols de a, gols de b] de cada partida
@@ -939,4 +957,4 @@ function bate(D, { batedor, bola = cantoSorteado(), pulo = cantoSorteado() } = {
 const placarDosPenaltis = (D, P) => [P.a, P.b].map(l => golsDe(D.lados.find(x => x.l === l)));
 function simulaPenaltis(P, D = novaDisputa(P)) { while (!acabouDisputa(D)) bate(D); return placarDosPenaltis(D, P); }
 
-if (typeof module !== 'undefined') module.exports = { novoJogo, novaPartida, minuto, fechaRodada, classificacao, escalaAuto, encaixa, salvaEscalacao, usaEscalacao, timeSalvo, rendimento, mudaFormacaoNoJogo, geraConvites, demiteTecnicos, completaCopa, copaAgora, partidasDaCopa, placarSomado, vaiAosPenaltis, fechaDiaDaCopa, cobranca, cantoSorteado, novaDisputa, bate, acabouDisputa, placarDosPenaltis, simulaPenaltis, idade, evolui, passaOAno, completaIdades, completaSelecoes, geraConvitesDaSelecao, aceitaSelecao, recusaSelecoes, elencoDaSelecao, convocados, tituloSemFesta, festeja, faseDoTime, setores, reputacao, grandes, clubesInteressados, clubesDepoisDaCopa, vendeAgora, comecaMundial, noMundial, partidasDoMundial, classificaGrupo, passaramDoGrupo, fechaDiaDoMundial, simulaDiaDoMundial, completaMundial, meuMataMata, campanhaNaCopa, esperadoNaCopa, voltaAoClube, decideDepoisDaCopa, trocaDeMundo, forcaDaSelecao, leJogador, recusaConvites, viraTemporada, elenco, posicao, valor, assume, numerosDaCarreira, podeComecar, estado:() => S, RODADAS };
+if (typeof module !== 'undefined') module.exports = { novoJogo, novaPartida, minuto, fechaRodada, classificacao, escalaAuto, encaixa, salvaEscalacao, usaEscalacao, timeSalvo, rendimento, mudaFormacaoNoJogo, geraConvites, demiteTecnicos, completaCopa, copaAgora, partidasDaCopa, placarSomado, vaiAosPenaltis, fechaDiaDaCopa, cobranca, cantoSorteado, novaDisputa, bate, acabouDisputa, placarDosPenaltis, simulaPenaltis, idade, evolui, passaOAno, premioDaLiga, temporadasQueFaltam, completaIdades, completaSelecoes, geraConvitesDaSelecao, aceitaSelecao, recusaSelecoes, elencoDaSelecao, convocados, tituloSemFesta, festeja, faseDoTime, setores, reputacao, grandes, clubesInteressados, clubesDepoisDaCopa, vendeAgora, comecaMundial, noMundial, partidasDoMundial, classificaGrupo, passaramDoGrupo, fechaDiaDoMundial, simulaDiaDoMundial, completaMundial, meuMataMata, campanhaNaCopa, esperadoNaCopa, voltaAoClube, decideDepoisDaCopa, trocaDeMundo, forcaDaSelecao, leJogador, recusaConvites, viraTemporada, elenco, posicao, valor, assume, numerosDaCarreira, podeComecar, estado:() => S, RODADAS };
