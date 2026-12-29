@@ -18,7 +18,7 @@ const abre = s => {
   S = s;
   const copa = noMundial(); if (copa) completaMundial();
   if (copa) trocaDeMundo(); // salvo no meio da Copa: completa o clube, não as seleções
-  completaCopa(TODOS); completaIdades(TODOS); completaSelecoes(SELECOES, TODOS);
+  completaCopa(TODOS); separaCartoes(); completaIdades(TODOS); completaSelecoes(SELECOES, TODOS);
   if (copa) trocaDeMundo();
 };
 const valido = s => s && s.v === 2 && s.clubes && s.jog && s.clubes[s.meu] && Array.isArray(s.jogos) && Array.isArray(s.titulares);
@@ -112,7 +112,7 @@ function desenha() {
 // Aviso de aposentadoria: vermelho na última temporada, dourado se ainda faltam uma ou duas
 const seloFim = j => { const n = temporadasQueFaltam(j); return n ? ` <span class="fim-carreira ${n === 1 ? 'ultima' : ''}">${n === 1 ? 'Última temporada' : `Aposenta em ${n} temporadas`}</span>` : ''; };
 const selo = j => promessa(j) ? ' <span class="joia" title="Jovem com muito a crescer">Promessa</span>' : seloFim(j);
-const status = j => j.les ? `<span class="ruim">Lesão, ${+j.les} rod.</span>` : j.susp ? '<span class="ruim">Suspenso</span>' : barra(j.en);
+const status = j => j.les ? `<span class="ruim">Lesão, ${+j.les} rod.</span>` : suspenso(j) ? '<span class="ruim">Suspenso</span>' : barra(j.en);
 const botoes = (a, obj, atual) => Object.entries(obj).map(([k, t]) => `<button data-a="${a}" data-v="${k}" class="${k === atual ? 'on' : ''}" aria-pressed="${k === atual}">${t}</button>`).join('');
 const nomesEstilo = Object.fromEntries(Object.entries(ESTILOS).map(([k, v]) => [k, v[0]]));
 const alerta = prob => prob ? `<p class="aviso">${icone('alerta')}<span>${esc(prob)}</span><button data-a="resolve">Escolher quem entra</button></p>` : '';
@@ -148,7 +148,7 @@ function telaVisao() {
   const lado = x => `<div class="lado">${camisa(x)}<b>${esc(x.n)}</b><span class="mut">Força ${forca(x.id).toFixed(0)}${S.rodada && x.serie !== 'L' ? `, ${posicao(x.id)}º lugar` : ''}</span><span class="forma">${S.tab[x.id].u.map(pilula).join('')}</span>${etiquetaDaFase(faseDoTime(x.id, x.id === S.meu ? S.titulares : escalaAuto(x.id, '4-3-3')))}</div>`;
   const ultimos = Array.from({ length:S.rodada }, (_, r) => jogoDaRodada(r)).filter(x => x && x.v).slice(-5).reverse();
   const ini = limita(eu - 2, 0, cl.length - 5), js = elenco(S.meu);
-  const fora = js.filter(j => j.les || j.susp), cansados = js.filter(j => S.titulares.includes(j.id) && j.en < 70).sort((a, b) => a.en - b.en);
+  const fora = js.filter(j => j.les || suspenso(j)), cansados = js.filter(j => S.titulares.includes(j.id) && j.en < 70).sort((a, b) => a.en - b.en);
   const giro = S.extrato.filter(x => x.r === S.rodada).reduce((s, x) => s + x.v, 0);
   return `${titulo('Visão geral')}
   <section class="card proximo"><div class="cab"><h2>Próximo jogo</h2><span class="mut ${copa ? 'ouro' : ''}">${copa ? g.quando + (g.final ? '' : '. ') : `Rodada ${S.rodada + 1}, `}${g.final ? ', ' : copa ? (g.casa ? 'Em casa, ' : 'Fora de casa, ') : g.casa ? 'em casa, ' : 'fora de casa, '}${esc(g.est)}</span></div>
@@ -228,7 +228,7 @@ function telaSelecao() {
   // Resultados do grupo e do mata-mata; quem passou nos pênaltis conta como vitória
   const forma = id => [...classificaGrupo(grupoDe(id)).find(t => t.id === id).u, ...S.mundial.fases.flat().filter(c => c.passa === id).map(() => 'V')].slice(-5).map(pilula).join('');
   const lado = x => `<div class="lado">${camisa(x)}<b>${esc(x.n)}</b><span class="mut">Força ${+x.base}</span><span class="forma">${forma(x.id)}</span></div>`;
-  const fora = js.filter(j => j.les || j.susp), destaques = [...js].sort((a, b) => b.f - a.f).slice(0, 5);
+  const fora = js.filter(j => j.les || suspenso(j)), destaques = [...js].sort((a, b) => b.f - a.f).slice(0, 5);
   return `${titulo(`Copa do Mundo ${+S.mundial.ano}`, 'Escale a seleção e jogue. O seu clube espera por você.')}
   <section class="card proximo"><div class="cab"><h2>Próximo jogo</h2><span class="mut ouro">${jogoDaVez()}, ${mata ? 'jogo único em ' : ''}campo neutro</span></div>
     <div class="duelo">${lado(eu)}<span class="versus">x</span>${lado(adv)}</div>${alerta(prob)}
@@ -276,7 +276,7 @@ const LINHAS_CAMPO = '<svg class="l deitado" viewBox="0 0 105 68" preserveAspect
 
 // O que o botão Escalar os melhores fez: um bloco para quem entrou, um para quem saiu e um para quem joga cansado
 function resumoDaEscalacao({ entram, saem, cansados, titulo = 'Este já é o melhor time para hoje', nota = '', extra = '' }) {
-  const motivo = j => j.les ? ' <small>machucado</small>' : j.susp ? ' <small>suspenso</small>' : '';
+  const motivo = j => j.les ? ' <small>machucado</small>' : suspenso(j) ? ' <small>suspenso</small>' : '';
   const bloco = (cls, nome, ids) => ids.length ? `<div class="${cls}"><h3>${nome}</h3><ul>${ids.map(i => S.jog[i]).map(j => `<li>${esc(curto(j.n))}${motivo(j)}</li>`).join('')}</ul></div>` : '';
   return `<section class="card resumo" role="status">${entram.length ? '' : `<div class="entrou"><h3>${titulo}</h3></div>`}${bloco('entrou', 'Entraram', entram)}${bloco('saiu', 'Saíram', saem)}${bloco('cansou', 'Vão jogar cansados', cansados)}${nota || extra ? `<p class="mut">${[nota, extra].filter(Boolean).join('<br>')}</p>` : ''}</section>`;
 }
@@ -427,7 +427,8 @@ function telaNoticias() {
   (S.semTecnico || []).forEach(id => por('Técnicos', 'alerta', `${S.clubes[id].n} demite o técnico`, `O time está em ${posicao(id)}º lugar na Série ${S.clubes[id].serie}.`));
   if (c.caixa < 0) por('Finanças', 'alerta', `${c.n} está com o caixa no vermelho`, `O saldo é de ${din(c.caixa)}.`);
   elenco(S.meu).filter(j => j.les).forEach(j => por('Lesão', 'lesao', `${j.n} está machucado`, `Volta em ${j.les} ${j.les > 1 ? 'rodadas' : 'rodada'}.`));
-  elenco(S.meu).filter(j => j.susp).forEach(j => por('Suspensão', 'vermelho', `${j.n} está suspenso para a próxima rodada`));
+  elenco(S.meu).filter(j => j.susp).forEach(j => por('Suspensão', 'vermelho', `${j.n} está suspenso para a próxima rodada do campeonato`));
+  elenco(S.meu).filter(j => j.suspLib).forEach(j => por('Suspensão', 'vermelho', `${j.n} está suspenso para o próximo jogo da Libertadores`));
   S.propostas.forEach(p => por('Mercado', 'mercado', `${S.clubes[p.c].n} quer ${S.jog[p.j].n}`, `A proposta é de ${din(p.v)}.`));
   // O extrato guarda a temporada passada também: para na última premiação
   const corte = S.extrato.findIndex(x => x.txt.startsWith('Premiação'));

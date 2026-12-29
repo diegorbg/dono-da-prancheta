@@ -29,7 +29,7 @@ function preparaTeste(tipo, clubes) {
     const ps = simula(partidasDaCopa()), { a, b } = ps[0], [eu, outro] = a.clube === S.meu ? [a, b] : [b, a];
     eu.g = Math.max(eu.g, outro.g + 1); fechaDiaDaCopa(ps);
   }
-  Object.values(S.jog).filter(j => j.clube === S.meu).forEach(j => { j.en = 100; j.susp = 0; j.les = 0; });
+  Object.values(S.jog).filter(j => j.clube === S.meu).forEach(j => { j.en = 100; j.susp = 0; j.suspLib = 0; j.les = 0; });
   S.conf = 60; S.convites = []; S.fim = null; S.titulares = escalaAuto(S.meu, S.formacao);
 }
 

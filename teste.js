@@ -259,6 +259,32 @@ for (const [conf, fim] of [[25, null], [12, 'demitido']]) {
   console.log('Premiação da liga: certo.');
 }
 
+// ---------- Cartões por competição ----------
+{
+  const FORA = require('./elencos-lib.js').map(c => ({ ...c, serie:'L', caixa:40 }));
+  M.novoJogo([...CLUBES, ...FORA], 'fla'); const S = M.estado(), time = () => { S.conf = 60; S.fim = null; S.titulares = M.escalaAuto('fla', '4-3-3'); };
+  const joga = marca => { // marca põe cartões no lado do Flamengo antes de fechar o jogo
+    time(); const copa = M.copaAgora(), ps = copa ? M.partidasDaCopa() : S.jogos[S.rodada].map(M.novaPartida), l = ps.flatMap(p => [p.a, p.b]).find(x => x.clube === 'fla');
+    if (marca) marca(l); return { copa, resumo:copa ? M.fechaDiaDaCopa(ps) : M.fechaRodada(ps) };
+  };
+  while (!M.copaAgora()) joga();
+  const [expulso, amarelado] = S.titulares.slice(1, 3).map(id => S.jog[id]);
+  amarelado.am = 2; amarelado.amLib = 0;
+  const ida = joga(l => { l.expulsos.push(expulso.id); l.amarelos.push(amarelado.id); });
+  assert.ok(ida.copa && ida.resumo.itens.some(x => x.includes('no próximo jogo da Libertadores')), 'o aviso diz em qual competição');
+  assert.deepStrictEqual([expulso.susp, expulso.suspLib, amarelado.am, amarelado.amLib], [0, 1, 2, 1], 'cartão da Libertadores não conta na liga');
+  assert.ok(!M.copaAgora() && !M.suspenso(expulso), 'expulso na Libertadores joga a rodada da liga');
+  joga(l => { l.expulsos.push(amarelado.id); }); assert.ok(M.suspenso(amarelado) && expulso.suspLib === 1, 'a rodada da liga não cumpre a suspensão da Libertadores');
+  while (!M.copaAgora()) joga();
+  amarelado.susp = 1; assert.ok(M.suspenso(expulso) && !M.suspenso(amarelado), 'na volta é o contrário: fica fora só quem foi expulso na Libertadores');
+  joga(); assert.deepStrictEqual([expulso.suspLib, amarelado.susp], [0, 1], 'a suspensão é cumprida no jogo da própria competição');
+  // Jogo salvo antigo, logo depois da Libertadores
+  Object.values(S.jog).forEach(j => { delete j.amLib; delete j.suspLib; j.susp = 0; }); expulso.susp = 1; M.separaCartoes();
+  assert.deepStrictEqual([expulso.susp, expulso.suspLib], [0, 1], 'jogo salvo antigo: a suspensão passa para a Libertadores');
+  expulso.susp = 1; M.separaCartoes(); assert.strictEqual(expulso.susp, 1, 'e isso só acontece uma vez');
+  console.log('Cartões por competição: certo.');
+}
+
 // ---------- Venda na hora ----------
 {
   M.novoJogo(CLUBES, 'nau'); const S = M.estado(), time = () => M.elenco('nau'), j = time().find(x => x.pos === 'ATA'), caixa = S.clubes.nau.caixa, preco = M.valor(j);

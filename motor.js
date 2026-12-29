@@ -263,7 +263,7 @@ function iniciaTemporada() {
   // As duas séries jogam juntas: cada rodada tem os 10 jogos da A e os 10 da B
   const a = montaTabela(daSerie('A')), b = montaTabela(daSerie('B'));
   S.jogos = a.map((jogos, r) => [...jogos, ...b[r]]); S.res = [];
-  Object.values(S.jog).forEach(j => Object.assign(j, { en:100, am:0, susp:0, les:0, gols:0, jogos:0 }));
+  Object.values(S.jog).forEach(j => Object.assign(j, { en:100, am:0, susp:0, amLib:0, suspLib:0, les:0, gols:0, jogos:0 }));
   S.tv = Object.fromEntries(ids.map(i => [i, elenco(i).reduce((s, j) => s + salario(j), 0) * .62]));
   S.meta = metaDe(S.meu);
   S.titulares = escalaAuto(S.meu, S.formacao);
@@ -286,7 +286,10 @@ function montaTabela(ids) {
 }
 
 const elenco = c => Object.values(S.jog).filter(j => j.clube === c);
-const apto = j => !j.susp && !j.les;
+// Cartões contam separado: am e susp são da liga (e da Copa do Mundo), amLib e suspLib são da Libertadores.
+// Quem é expulso numa competição só fica fora do próximo jogo dela. Já a lesão vale para todas
+const suspenso = j => !!(!noMundial() && temDiaDeCopa() ? j.suspLib : j.susp); // no próximo jogo do calendário
+const apto = j => !suspenso(j) && !j.les;
 const rende = j => j.f * (.8 + .2 * j.en / 100);
 const forca = c => media(elenco(c).sort((a, b) => b.f - a.f).slice(0, 14).map(j => j.f));
 const vagas = f => ['GOL', ...FORMACOES[f].flatMap((n, i) => Array(n).fill(POS[i + 1]))];
@@ -452,7 +455,7 @@ function publico(c) {
 function lanca(txt, v) { S.clubes[S.meu].caixa += v; S.extrato.unshift({ r:S.rodada + 1, txt, v }); S.extrato.length = Math.min(S.extrato.length, 40); }
 
 // Cansaço, cartões e lesões de um time depois de um jogo, na liga ou na copa
-function contaElenco(l) {
+function contaElenco(l, am = 'am', susp = 'susp') {
   for (const j of elenco(l.clube)) {
     if (l.jogou.has(j.id)) {
       j.en = limita(j.en - rnd(13, 21), 30, 100);
@@ -460,12 +463,12 @@ function contaElenco(l) {
     } else j.en = limita(j.en + 14, 0, 100);
     j.en = limita(j.en + 7, 0, 100);
   }
-  l.amarelos.forEach(id => { const j = S.jog[id]; if (!l.expulsos.includes(id) && ++j.am >= 3) { j.am = 0; j.susp = 1; } });
-  l.expulsos.forEach(id => S.jog[id].susp = 1);
+  l.amarelos.forEach(id => { const j = S.jog[id]; if (l.expulsos.includes(id)) return; j[am] = (j[am] || 0) + 1; if (j[am] >= 3) { j[am] = 0; j[susp] = 1; } });
+  l.expulsos.forEach(id => S.jog[id][susp] = 1);
   l.machucados.forEach(id => S.jog[id].les = 1 + Math.floor(rnd(0, 6)));
 }
 const resultado = (l, o) => l.g > o.g ? 'V' : l.g < o.g ? 'D' : 'E';
-const desfalques = () => elenco(S.meu).flatMap(j => [...(j.susp ? [j.n + ' está suspenso.'] : []), ...(j.les ? [j.n + ' machucado: ' + j.les + (j.les > 1 ? ' rodadas.' : ' rodada.')] : [])]);
+const desfalques = (susp = 'susp', onde = '') => elenco(S.meu).flatMap(j => [...(j[susp] ? [`${j.n} está suspenso${onde}.`] : []), ...(j.les ? [j.n + ' machucado: ' + j.les + (j.les > 1 ? ' rodadas.' : ' rodada.')] : [])]);
 function bilheteria() { const c = S.clubes[S.meu], p = publico(c); lanca('Bilheteria: ' + p.toLocaleString('pt-BR') + ' pagantes', p * c.preco / 1e6); return p; }
 
 function fechaRodada(partidas) {
@@ -487,7 +490,7 @@ function fechaRodada(partidas) {
         resumo.r = r;
         if (grandes().includes(S.meu)) ps.grande = jogosEmGrande(ps) + 1;
         ps[r.toLowerCase()]++;
-        resumo.itens.push(...desfalques());
+        resumo.itens.push(...desfalques('susp', ' na próxima rodada'));
       }
     }
     P.lances.filter(e => e.t === 'gol').forEach(e => S.jog[e.id].gols++);
@@ -747,8 +750,8 @@ function fechaDiaDaCopa(partidas) {
   const resumo = { itens:[] }, fase = faseDaCopa();
   for (const P of partidas) {
     const c = P.copa, lados = [P.a, P.b];
-    lados.flatMap(l => elenco(l.clube)).forEach(j => { if (j.susp) j.susp--; });
-    lados.forEach(contaElenco);
+    lados.flatMap(l => elenco(l.clube)).forEach(j => { if (j.suspLib) j.suspLib--; });
+    lados.forEach(l => contaElenco(l, 'amLib', 'suspLib'));
     registraConfronto(P);
     const eu = lados.find(l => l.clube === S.meu);
     if (!eu) continue;
@@ -757,7 +760,7 @@ function fechaDiaDaCopa(partidas) {
     S.conf += { V:3, E:0, D:-2 }[resumo.r];
     if (P.a === eu && !P.neutro) resumo.publico = bilheteria();
     if (P.decide) { resumo.passou = c.passa === S.meu; S.conf += resumo.passou ? 5 : -4; }
-    resumo.itens.push(...desfalques());
+    resumo.itens.push(...desfalques('suspLib', ' no próximo jogo da Libertadores'));
   }
   S.lib.dia++;
   if (partidas[0].decide) {
@@ -783,6 +786,14 @@ function simulaDiaDaCopa() {
 }
 // Sem o clube do usuário, a copa anda sozinha quando chega a data
 function adiantaCopa() { if (temDiaDeCopa() && !meuConfronto()) simulaDiaDaCopa(); }
+
+// Jogo salvo antes de os cartões serem separados: se o último jogo foi da Libertadores, as suspensões vieram dela
+function separaCartoes() {
+  const js = Object.values(S.jog), dia = S.lib ? S.lib.dia - 1 : -1;
+  if (js.some(j => j.suspLib !== undefined)) return;
+  const fase = dia >= 0 && S.rodada === DATAS_LIB[dia] ? S.lib.fases[dia >> 1] : [], daLib = new Set(fase.flatMap(c => [c.a, c.b]));
+  js.forEach(j => { j.amLib = 0; j.suspLib = 0; if (j.susp && daLib.has(j.clube)) { j.suspLib = j.susp; j.susp = 0; } });
+}
 
 // Jogos salvos antes da Libertadores: entram os clubes de fora. Se a data das oitavas já passou, a copa começa no ano seguinte
 function completaCopa(clubes) {
@@ -957,4 +968,4 @@ function bate(D, { batedor, bola = cantoSorteado(), pulo = cantoSorteado() } = {
 const placarDosPenaltis = (D, P) => [P.a, P.b].map(l => golsDe(D.lados.find(x => x.l === l)));
 function simulaPenaltis(P, D = novaDisputa(P)) { while (!acabouDisputa(D)) bate(D); return placarDosPenaltis(D, P); }
 
-if (typeof module !== 'undefined') module.exports = { novoJogo, novaPartida, minuto, fechaRodada, classificacao, escalaAuto, encaixa, salvaEscalacao, usaEscalacao, timeSalvo, rendimento, mudaFormacaoNoJogo, geraConvites, demiteTecnicos, completaCopa, copaAgora, partidasDaCopa, placarSomado, vaiAosPenaltis, fechaDiaDaCopa, cobranca, cantoSorteado, novaDisputa, bate, acabouDisputa, placarDosPenaltis, simulaPenaltis, idade, evolui, passaOAno, premioDaLiga, temporadasQueFaltam, completaIdades, completaSelecoes, geraConvitesDaSelecao, aceitaSelecao, recusaSelecoes, elencoDaSelecao, convocados, tituloSemFesta, festeja, faseDoTime, setores, reputacao, grandes, clubesInteressados, clubesDepoisDaCopa, vendeAgora, comecaMundial, noMundial, partidasDoMundial, classificaGrupo, passaramDoGrupo, fechaDiaDoMundial, simulaDiaDoMundial, completaMundial, meuMataMata, campanhaNaCopa, esperadoNaCopa, voltaAoClube, decideDepoisDaCopa, trocaDeMundo, forcaDaSelecao, leJogador, recusaConvites, viraTemporada, elenco, posicao, valor, assume, numerosDaCarreira, podeComecar, estado:() => S, RODADAS };
+if (typeof module !== 'undefined') module.exports = { novoJogo, novaPartida, minuto, fechaRodada, classificacao, escalaAuto, encaixa, salvaEscalacao, usaEscalacao, timeSalvo, rendimento, mudaFormacaoNoJogo, geraConvites, demiteTecnicos, completaCopa, copaAgora, partidasDaCopa, placarSomado, vaiAosPenaltis, fechaDiaDaCopa, cobranca, cantoSorteado, novaDisputa, bate, acabouDisputa, placarDosPenaltis, simulaPenaltis, idade, evolui, passaOAno, suspenso, separaCartoes, premioDaLiga, temporadasQueFaltam, completaIdades, completaSelecoes, geraConvitesDaSelecao, aceitaSelecao, recusaSelecoes, elencoDaSelecao, convocados, tituloSemFesta, festeja, faseDoTime, setores, reputacao, grandes, clubesInteressados, clubesDepoisDaCopa, vendeAgora, comecaMundial, noMundial, partidasDoMundial, classificaGrupo, passaramDoGrupo, fechaDiaDoMundial, simulaDiaDoMundial, completaMundial, meuMataMata, campanhaNaCopa, esperadoNaCopa, voltaAoClube, decideDepoisDaCopa, trocaDeMundo, forcaDaSelecao, leJogador, recusaConvites, viraTemporada, elenco, posicao, valor, assume, numerosDaCarreira, podeComecar, estado:() => S, RODADAS };
