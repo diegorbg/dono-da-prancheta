@@ -210,20 +210,20 @@ for (const [conf, fim] of [[25, null], [12, 'demitido']]) {
   S.rodada = 10; S.conf = 86; M.geraConvites();
   assert.strictEqual(S.convites.length, 0, 'abaixo de 87, sem ninguém demitido, não chega convite');
   S.conf = 87; M.geraConvites();
-  assert.strictEqual(new Set(S.convites).size, 2, 'com 87 chegam convites de dois clubes diferentes');
+  assert.strictEqual(new Set(S.convites).size, 3, 'com 87 chegam convites de três clubes diferentes');
   assert.ok(S.convites.every(id => S.clubes[id].serie === 'A'), 'quem está na B é chamado por clubes da A');
   M.recusaConvites();
   assert.strictEqual(S.meu, 'nau', 'recusar mantém o técnico no clube');
   for (let r = 0; r < 5; r++) M.geraConvites();
   assert.strictEqual(S.convites.length, 0, 'depois de recusar, demora para chegar outro');
   M.geraConvites();
-  assert.strictEqual(S.convites.length, 2, 'na sexta rodada pode chegar outro');
+  assert.strictEqual(S.convites.length, 3, 'na sexta rodada pode chegar outro');
   const novo = S.convites[0]; M.assume(novo);
   assert.deepStrictEqual([S.meu, S.convites.length, S.conf, S.rodada], [novo, 0, 50, 10], 'aceitar muda de clube sem mudar a rodada');
   S.rodada = 34; S.conf = 100; M.geraConvites();
   assert.strictEqual(S.convites.length, 0, 'na reta final ninguém chama');
   M.novoJogo(CLUBES, 'fla'); const F = M.estado(); F.conf = 100; F.rodada = 10; delete F.espera; delete F.convites; M.geraConvites();
-  assert.ok(F.convites.length === 2 && !F.convites.includes('fla'), 'o próprio clube nunca chama, nem num jogo salvo antigo');
+  assert.ok(F.convites.length === 3 && !F.convites.includes('fla'), 'o próprio clube nunca chama, nem num jogo salvo antigo');
 }
 
 // ---------- Demissões nos outros clubes ----------
@@ -455,13 +455,25 @@ for (const [conf, fim] of [[25, null], [12, 'demitido']]) {
     assert.ok(!S.mundial && !S.selecao && S.copas.length === 1, 'a Copa acabou');
     if (saldo < 0) assert.ok(!S.posCopa && S.ano === 2028 && S.meu === 'nau', 'campanha ruim: ninguém chama');
     else {
-      assert.ok(S.posCopa && S.convites.length === 2 && !S.convites.includes('nau'), 'dois clubes chamam');
+      assert.ok(S.posCopa && S.convites.length === 3 && !S.convites.includes('nau'), 'três clubes chamam');
       const novo = k % 8 < 4 ? S.convites[0] : ''; M.decideDepoisDaCopa(novo);
       assert.ok(S.ano === 2028 && S.meu === (novo || 'nau') && !S.posCopa && !S.convites.length && !S.fim && S.tecnico.passagens.length === (novo ? 2 : 1), 'a carreira segue');
     }
   }
   assert.ok(vistas.size >= 5, 'campanhas variadas: ' + [...vistas]);
   console.log('Copa do Mundo, mata-mata: certo.');
+}
+
+// ---------- Fase do time ----------
+{
+  M.novoJogo(CLUBES, 'nau'); const S = M.estado(), onze = S.titulares, fase = u => { S.tab.nau.u = [...u]; return M.faseDoTime('nau', onze); };
+  assert.deepStrictEqual(['', 'VV', 'EVVV', 'DVVVE', 'DD', 'VDDD', 'DDDDD', 'EDDDD'].map(fase), ['', '', 'embalado', '', '', 'abatido', 'pressionado', 'abatido'], 'a fase vem dos últimos resultados');
+  onze.forEach(id => { S.jog[id].en = 50; }); assert.strictEqual(fase('DDDDD'), 'abatido', 'time cansado não reage à cobrança');
+  onze.forEach(id => { S.jog[id].en = 100; });
+  const ataque = u => { S.tab.nau.u = [...u]; const P = M.novaPartida(['nau', 'fla']); return M.setores(P.a).ata; };
+  assert.ok(ataque('DDDDD') > ataque('VVV') && ataque('VVV') > ataque('E') && ataque('E') > ataque('DDD'), 'a fase muda o rendimento');
+  assert.strictEqual(M.faseDoTime('BRA', []), '', 'seleção não tem fase');
+  console.log('Fase do time: certo.');
 }
 
 // ---------- Festa do título ----------

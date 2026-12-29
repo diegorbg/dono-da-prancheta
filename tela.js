@@ -122,6 +122,13 @@ function jogoDaCopa() {
   const ida = volta ? c.jogos[0] : null, meus = ida && (c.a === S.meu ? ida : [ida[1], ida[0]]);
   return { casa, adv:S.clubes[c.a === S.meu ? c.b : c.a], est:final ? 'campo neutro' : S.clubes[mandante].est, final, quando:`Libertadores, ${FASES[faseDaCopa()].toLowerCase()}${final ? '' : volta ? `, volta. Na ida: ${meus[0]} x ${meus[1]}` : ', ida'}` };
 }
+// Fase do time: a etiqueta ao lado dos últimos resultados e a frase que abre a narração
+const TEXTO_FASE = {
+  embalado:['Embalado', n => `${n} vem embalado por 3 vitórias seguidas.`],
+  abatido:['Abatido', n => `${n} entra abatido pela sequência de derrotas.`],
+  pressionado:['Torcida cobrando', n => `Pressão! Depois de 5 derrotas, a torcida exige a vitória e ${n} entra com tudo.`]
+};
+const etiquetaDaFase = fase => fase ? `<span class="fase ${fase}">${TEXTO_FASE[fase][0]}</span>` : '';
 const rotuloJogar = () => noMundial() ? 'Jogar a Copa' : copaAgora() ? 'Jogar a Libertadores' : 'Jogar a rodada';
 
 // Só aparece em ano de Copa: diz quando vem o convite, ou qual seleção você dirige
@@ -137,7 +144,7 @@ function cartaoDaCopa() {
 function telaVisao() {
   const copa = copaAgora(), g = copa ? jogoDaCopa() : jogoDaRodada(S.rodada), c = S.clubes[S.meu], prob = problemasEscalacao(), cl = classificacao(), eu = posicao(S.meu) - 1;
   const [ca, cb] = g.casa ? [c, g.adv] : [g.adv, c];
-  const lado = x => `<div class="lado">${camisa(x)}<b>${esc(x.n)}</b><span class="mut">Força ${forca(x.id).toFixed(0)}${S.rodada && x.serie !== 'L' ? `, ${posicao(x.id)}º lugar` : ''}</span><span class="forma">${S.tab[x.id].u.map(pilula).join('')}</span></div>`;
+  const lado = x => `<div class="lado">${camisa(x)}<b>${esc(x.n)}</b><span class="mut">Força ${forca(x.id).toFixed(0)}${S.rodada && x.serie !== 'L' ? `, ${posicao(x.id)}º lugar` : ''}</span><span class="forma">${S.tab[x.id].u.map(pilula).join('')}</span>${etiquetaDaFase(faseDoTime(x.id, x.id === S.meu ? S.titulares : escalaAuto(x.id, '4-3-3')))}</div>`;
   const ultimos = Array.from({ length:S.rodada }, (_, r) => jogoDaRodada(r)).filter(x => x && x.v).slice(-5).reverse();
   const ini = limita(eu - 2, 0, cl.length - 5), js = elenco(S.meu);
   const fora = js.filter(j => j.les || j.susp), cansados = js.filter(j => S.titulares.includes(j.id) && j.en < 70).sort((a, b) => a.en - b.en);
@@ -257,8 +264,8 @@ function fimDaCopa() {
 // Depois da Copa, uma boa campanha rende propostas de clubes para a temporada seguinte
 function mostraPropostasDaCopa() {
   const meu = S.clubes[S.meu], { selecao, saldo, foi } = S.posCopa;
-  const opcao = id => { const c = S.clubes[id]; return `<button data-a="depoisDaCopa" data-v="${esc(id)}">${camisa(c)}<span><b>${esc(c.n)}</b><small>Série ${c.serie}, ${posicao(id)}º lugar em ${+S.ano}<br>Força ${forca(id).toFixed(0)}, caixa de ${din(c.caixa)}</small></span></button>`; };
-  dialogo(`<h2>${S.convites.length > 1 ? 'Dois clubes querem' : 'Um clube quer'} você</h2><p>Sua campanha na Copa (${esc(selecao)}, ${CAMPANHAS[foi].toLowerCase()}) ${saldo > 0 ? 'impressionou os grandes clubes' : 'chamou a atenção'}. Se aceitar, você começa ${+S.ano + 1} no clube novo.</p><div class="convites">${S.convites.map(opcao).join('')}</div><button data-a="depoisDaCopa" data-v="">Ficar no ${esc(meu.n)}</button>`);
+  const opcao = id => { const c = S.clubes[id]; return `<button data-a="depoisDaCopa" data-v="${esc(id)}">${camisa(c)}<span><b>${esc(c.n)}</b><small>Série ${c.serie}, ${posicao(id)}º lugar em ${+S.ano}<br>Força ${forca(id).toFixed(0)}, caixa de ${din(c.caixa)}<br>${contasDoClube(id)}</small></span></button>`; };
+  dialogo(`<h2>${quantosQuerem(S.convites.length)}</h2><p>Sua campanha na Copa (${esc(selecao)}, ${CAMPANHAS[foi].toLowerCase()}) ${saldo > 0 ? 'impressionou os grandes clubes' : 'chamou a atenção'}. Se aceitar, você começa ${+S.ano + 1} no clube novo.</p><div class="convites">${S.convites.map(opcao).join('')}</div><button data-a="depoisDaCopa" data-v="">Ficar no ${esc(meu.n)}</button>`);
 }
 
 // ---------- Escalação ----------
@@ -472,6 +479,7 @@ function comeca() {
   for (const [el, l] of [['ca', P.a], ['cb', P.b]]) $(el).innerHTML = camisa(S.clubes[l.clube]) + `<span>${esc(S.clubes[l.clube].n)}</span>`;
   $('lances').innerHTML = '<p>Bola rolando em ' + esc(P.neutro ? 'campo neutro' : S.clubes[P.a.clube].est) + '.</p>';
   $('outros').innerHTML = ps.map((p, i) => p === P || !copa && !mundial && S.clubes[p.a.clube].serie !== minhaSerie() ? '' : `<div class="jg" id="jg${i}"><span>${esc(S.clubes[p.a.clube].n)}</span><b>0 x 0</b><span>${esc(S.clubes[p.b.clube].n)}</span></div>`).join('') || '<p class="mut">Hoje só tem a final.</p>';
+  for (const l of [P.a, P.b]) if (l.fase) narra(TEXTO_FASE[l.fase][1](S.clubes[l.clube].n));
   Som.apito('inicio'); vivo(); relogio();
 }
 function encerra() { L.fim = true; narra('Fim de jogo!', 'marco'); L.resumo = L.mundial ? fechaDiaDoMundial(L.ps) : L.copa ? fechaDiaDaCopa(L.ps) : fechaRodada(L.ps); guarda(); }
@@ -761,10 +769,12 @@ function mostraResultado(u) {
 }
 function terminaPenaltis() { clearTimeout(L.timer); L.P.pen = placarDosPenaltis(L.pen, L.P); encerra(); vivo(); }
 
+const quantosQuerem = n => ['Um clube quer', 'Dois clubes querem', 'Três clubes querem'][n - 1] + ' você';
+const contasDoClube = id => `Por rodada: recebe ${din(S.tv[id])} de TV e paga ${din(elenco(id).reduce((s, j) => s + salario(j), 0))} de salários`;
 function mostraConvites() {
-  const meu = S.clubes[S.meu], dois = S.convites.length > 1, demitiu = id => (S.semTecnico || []).includes(id);
-  const opcao = id => { const c = S.clubes[id]; return `<button data-a="convite" data-v="${esc(id)}">${camisa(c)}<span><b>${esc(c.n)}</b><small>Série ${c.serie}, ${posicao(id)}º lugar<br>Força ${forca(id).toFixed(0)}, caixa de ${din(c.caixa)}${demitiu(id) ? '<br>Acabou de demitir o técnico' : ''}</small></span></button>`; };
-  dialogo(`<h2>${dois ? 'Dois clubes querem' : 'Um clube quer'} você</h2><p>Seu trabalho no ${esc(meu.n)} chamou a atenção. Se aceitar, você assume o novo clube agora, no meio do campeonato.</p><div class="convites">${S.convites.map(opcao).join('')}</div><button data-a="fica">Ficar no ${esc(meu.n)}</button>`);
+  const meu = S.clubes[S.meu], demitiu = id => S.demissoes && S.demissoes[id] !== undefined && S.rodada - S.demissoes[id] < VAGA_ABERTA;
+  const opcao = id => { const c = S.clubes[id]; return `<button data-a="convite" data-v="${esc(id)}">${camisa(c)}<span><b>${esc(c.n)}</b><small>Série ${c.serie}, ${posicao(id)}º lugar<br>Força ${forca(id).toFixed(0)}, caixa de ${din(c.caixa)}<br>${contasDoClube(id)}${demitiu(id) ? '<br>Demitiu o técnico há pouco' : ''}</small></span></button>`; };
+  dialogo(`<h2>${quantosQuerem(S.convites.length)}</h2><p>Seu trabalho no ${esc(meu.n)} chamou a atenção. Se aceitar, você assume o novo clube agora, no meio do campeonato.</p><div class="convites">${S.convites.map(opcao).join('')}</div><button data-a="fica">Ficar no ${esc(meu.n)}</button>`);
 }
 
 const daCopa = id => SELECOES.find(s => s.id === id);
