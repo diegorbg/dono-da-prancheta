@@ -17,7 +17,9 @@ Jogo de técnico de futebol para navegador, feito com HTML, CSS e JavaScript pur
 - Bilheteria, salários, ampliação do estádio e confiança da diretoria
 - Libertadores em mata-mata com 16 clubes, e pênaltis em que você escolhe o canto
 - Copa do Mundo com 48 seleções, no fim de toda temporada: convite, fase de grupos, mata-mata e propostas de clubes depois dela
+- Duas escalações salvas, titulares e reservas, para poupar o time quando o técnico quiser
 - Fase do time: vitórias seguidas embalam, derrotas abatem, e a torcida cobra reação
+- Reputação do técnico, de Iniciante a Elite
 - Convites de outros clubes para o técnico que faz um bom trabalho
 - Progresso salvo no navegador (localStorage)
 

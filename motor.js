@@ -14,10 +14,14 @@ const RODADA_SELECAO = 35; // depois desta rodada, as seleções chamam o técni
 const SELECOES_BOAS = 12; // quantas das que convidam só chamam quem tem CONF_CONVITE; as outras aceitam menos
 const MAX_CONVITES = 3; // quantos clubes podem chamar o técnico ao mesmo tempo
 const VAGA_ABERTA = 3; // por quantas rodadas um clube que demitiu continua procurando técnico
-const PESO_DA_FORCA = 28; // quanto maior, menos a diferença de força decide o jogo
+const PESO_DA_FORCA = 21; // quanto maior, menos a diferença de força decide o jogo
 // Fase do time pelos últimos resultados: pontos a mais (ou a menos) no ataque e na defesa
 const FASES_DO_TIME = { embalado:2, abatido:-2, pressionado:4 };
 const ENERGIA_PARA_REAGIR = 75; // energia média dos titulares para a cobrança da torcida virar reação
+// Clubes grandes do Brasil: lista fixa, não depende da força do elenco. Só contam enquanto estão na Série A
+const GRANDES = ['fla', 'pal', 'san', 'sao', 'cam', 'cru', 'gre', 'int', 'flu', 'vas'];
+const JOGOS_NO_GRANDE = 19; // jogos da liga num clube grande para o técnico virar consolidado
+const CANSADO = 75; // com menos energia que isso, o jogador entra em campo cansado
 const RODADAS = 38, MAX_TROCAS = 5, MIN_ELENCO = 18, MAX_ELENCO = 40;
 const rnd = (a, b) => a + Math.random() * (b - a);
 const sorteia = v => v[Math.floor(Math.random() * v.length)];
@@ -40,7 +44,7 @@ const salario = j => .008 + precoDaForca(j.f) * .006; // por rodada, em milhões
 let S; // o jogo salvo inteiro mora aqui
 
 // Carreira do técnico: uma passagem por clube comandado. O total é a soma das passagens
-const novaPassagem = (clube, ano) => ({ clube, ano, v:0, e:0, d:0, titulos:[] });
+const novaPassagem = (clube, ano) => ({ clube, ano, v:0, e:0, d:0, titulos:[], grande:0 });
 const passagemAtual = () => S.tecnico.passagens[S.tecnico.passagens.length - 1];
 function numerosDaCarreira() {
   const soma = k => S.tecnico.passagens.reduce((s, p) => s + p[k], 0), v = soma('v'), e = soma('e'), d = soma('d'), j = v + e + d;
@@ -60,7 +64,7 @@ function insereClube(c) {
   S.clubes[c.id] = { id:c.id, n:c.n, cid:c.cid, est:c.est, cap:c.cap, base:c.base, serie:c.serie, caixa:c.caixa, c:c.c, p:c.p, preco:60 };
   for (const pos of POS) c[pos].split(',').forEach((txt, i) => {
     const d = leJogador(txt), f = d.f || c.base - 2 - i % 4, nasc = d.nasc || nascEstimado(f, c.base);
-    S.jog[id] = { id, n:d.n, pos, f, nasc, pot:d.pot || potencial(f, S.ano - nasc), clube:c.id, en:100, am:0, susp:0, les:0, gols:0, jogos:0, venda:false };
+    S.jog[id] = { id, n:d.n, pos, f, nasc, pot:d.pot || potencial(f, S.ano - nasc), clube:c.id, en:100, am:0, susp:0, les:0, gols:0, jogos:0 };
     id++;
   });
 }
@@ -108,7 +112,7 @@ function revela(clube, pos) {
   const base = S.clubes[clube].base, usados = new Set(Object.values(S.jog).map(j => j.n)), id = Math.max(...Object.keys(S.jog)) + 1;
   let n; do n = sorteia(NOMES) + ' ' + sorteia(SOBRENOMES); while (usados.has(n) && Math.random() < .99);
   const f = Math.round(base - rnd(5, 11)), pot = Math.round(Math.random() < CHANCE_PROMESSA ? rnd(...TETO_PROMESSA) : Math.min(TETO_COMUM, rnd(base - 4, base + 6)));
-  return S.jog[id] = { id, n, pos, f, nasc:S.ano - Math.floor(rnd(17, 20)), pot:limita(pot, f, FORCA_MAX), clube, en:100, am:0, susp:0, les:0, gols:0, jogos:0, venda:false, nac:S.clubes[clube].nac ?? 'BRA' };
+  return S.jog[id] = { id, n, pos, f, nasc:S.ano - Math.floor(rnd(17, 20)), pot:limita(pot, f, FORCA_MAX), clube, en:100, am:0, susp:0, les:0, gols:0, jogos:0, nac:S.clubes[clube].nac ?? 'BRA' };
 }
 
 // Na virada do ano: todos envelhecem, uns param e um garoto da base ocupa cada vaga
@@ -304,13 +308,38 @@ function encaixa(onze, formacao) {
   return novo;
 }
 
-// S.salva é a escalação que o técnico guardou; jogos salvos antigos não têm esse campo
-const salvaEscalacao = () => { S.salva = { formacao:S.formacao, titulares:[...S.titulares] }; };
+// ---------- Escalações salvas ----------
+// O técnico guarda dois times: S.salva são os titulares e S.reservas, o time para poupar. Cada um tem a sua formação.
+// Jogos salvos antigos não têm S.reservas. O jogo nunca troca de time sozinho: só quando o técnico escolhe
+const salvaEscalacao = (qual = 'titulares') => { S[qual === 'reservas' ? 'reservas' : 'salva'] = { formacao:S.formacao, titulares:[...S.titulares] }; };
 const doClube = ids => ids.map(i => S.jog[i] && S.jog[i].clube === S.meu ? i : null);
-function usaSalva() {
-  if (!S.salva) return;
-  S.formacao = S.salva.formacao; S.titulares = doClube(S.salva.titulares); // quem foi vendido deixa a vaga vazia
+
+// Quem está vendido, machucado ou suspenso dá lugar ao melhor disponível. O time salvo não muda, então ele volta quando puder.
+// evita: quem só entra se não houver outro, para os titulares descansarem de verdade
+function completaTime({ formacao, titulares }, evita = []) {
+  const vs = vagas(formacao), onze = doClube(titulares).map(id => id && apto(S.jog[id]) ? id : null);
+  onze.forEach((id, i) => {
+    if (id) return;
+    const nota = j => rendeNaVaga(j, vs[i]) - (evita.includes(j.id) ? 20 : 0);
+    const entra = elenco(S.meu).filter(j => apto(j) && !onze.includes(j.id)).sort((a, b) => nota(b) - nota(a))[0];
+    onze[i] = entra ? entra.id : null;
+  });
+  return { formacao, titulares:onze };
 }
+// O time pronto para entrar em campo. Sem reservas salvas, o jogo monta: ninguém dos titulares, na mesma formação
+function timeSalvo(qual) {
+  if (qual === 'titulares') return S.salva ? completaTime(S.salva) : null;
+  const base = S.salva || { formacao:S.formacao, titulares:S.titulares };
+  return completaTime(S.reservas || { formacao:base.formacao, titulares:base.titulares.map(() => null) }, base.titulares);
+}
+function usaEscalacao(qual) {
+  const time = timeSalvo(qual);
+  if (!time) return false;
+  if (!S.salva) salvaEscalacao(); // foi para as reservas sem ter salvo os titulares: guarda, para poder voltar
+  Object.assign(S, time); return true;
+}
+// Quanto o time rende hoje, já contando o cansaço e quem joga fora de posição
+const rendimento = onze => Math.round(media(onze.map((id, i) => id ? rendeNaVaga(S.jog[id], vagas(S.formacao)[i]) : 0)));
 
 function problemasEscalacao() {
   const js = S.titulares.map(i => S.jog[i]);
@@ -438,7 +467,8 @@ function fechaRodada(partidas) {
         const ps = passagemAtual(), meus = ps.v + ps.e + ps.d + 1;
         if (meus >= 3 && t.u.slice(-3).join('') === 'DDD') S.conf -= PESO_CRISE;
         resumo.r = r;
-        passagemAtual()[r.toLowerCase()]++;
+        if (grandes().includes(S.meu)) ps.grande = jogosEmGrande(ps) + 1;
+        ps[r.toLowerCase()]++;
         resumo.itens.push(...desfalques());
       }
     }
@@ -470,11 +500,32 @@ function classificacao(serie = S.clubes[S.meu].serie) {
 }
 const posicao = id => classificacao(S.clubes[id].serie).findIndex(t => t.id === id) + 1;
 
-// Clubes que podem chamar o técnico: na Série B, os mais modestos da A; na Série A, os logo acima do clube atual
+// ---------- Reputação do técnico ----------
+// Vem do que ele já fez na carreira e não zera ao trocar de clube. No Brasil não trava convite nenhum:
+// serve para a Europa, que só vai chamar quem está na Série A e já é consolidado.
+// 1 Iniciante | 2 Conhecido: cumpriu a meta na Série A | 3 Consolidado: passou por um grande e jogou uma Copa do Mundo
+// 4 Elite: consolidado que ganhou um título grande e fez uma boa Copa. É quem os gigantes da Europa vão poder chamar
+const grandes = () => daSerie('A').filter(id => GRANDES.includes(id));
+// Jogo salvo antigo não contava os jogos em clube grande: valem todos os da passagem, se o clube é grande hoje
+const jogosEmGrande = p => p.grande ?? (grandes().includes(p.clube) ? p.v + p.e + p.d : 0);
+const TITULOS_GRANDES = ['A', 'L', 'M']; // Série A, Libertadores e Copa do Mundo
+// Boa Copa: chegou pelo menos até onde se esperava da seleção. Copa salva sem essa conta: das quartas em diante
+const boaCopa = c => c.boa ?? c.foi >= 3;
+const cumpriuNaA = () => S.clubes[S.meu].serie === 'A' && posicao(S.meu) <= S.meta;
+function reputacao() {
+  const tec = S.tecnico, jogos = tec.passagens.reduce((s, p) => s + jogosEmGrande(p), 0);
+  const meta = !!tec.metas || jogos > 0 || grandes().includes(S.meu) || S.titulos.some(t => t.serie === 'A') || (S.fim === 'temporada' && !S.campanhaFechada && cumpriuNaA());
+  const grande = jogos >= JOGOS_NO_GRANDE, copa = (S.copas || []).length > 0;
+  const titulo = S.titulos.some(t => TITULOS_GRANDES.includes(t.serie)), boa = (S.copas || []).some(boaCopa);
+  const nivel = !meta ? 1 : !(grande && copa) ? 2 : !(titulo && boa) ? 3 : 4;
+  return { nivel, jogos, grande, copa, titulo, boa };
+}
+
+// Clubes que podem chamar o técnico: na Série B, qualquer um da A, até os grandes; na Série A, os mais fortes que o clube atual
 function clubesInteressados() {
   const eu = S.meu, daA = daSerie('A').filter(id => id !== eu).sort((a, b) => forca(a) - forca(b));
-  if (S.clubes[eu].serie === 'B') return daA.slice(0, 8);
-  const acima = daA.filter(id => forca(id) > forca(eu)).slice(0, 6);
+  if (S.clubes[eu].serie === 'B') return daA;
+  const acima = daA.filter(id => forca(id) > forca(eu));
   return acima.length >= MAX_CONVITES ? acima : daA.slice(-3); // já está no topo: só os maiores interessam
 }
 
@@ -510,13 +561,17 @@ function geraConvites() {
 }
 const recusaConvites = () => { S.convites = []; };
 
+// Quem compra: um dos 12 clubes com vaga no elenco e força mais parecida com a do jogador
+const comprador = j => sorteia(Object.keys(S.clubes).filter(c => c !== S.meu && elenco(c).length < MAX_ELENCO).sort((a, b) => Math.abs(forca(a) - j.f) - Math.abs(forca(b) - j.f)).slice(0, 12));
+// Às vezes um clube quer alguém do seu time e paga acima do valor. A proposta vale por duas rodadas
 function geraPropostas() {
   S.propostas = S.propostas.filter(p => p.ate > S.rodada && S.jog[p.j].clube === S.meu);
   for (const j of elenco(S.meu)) {
     if (S.propostas.some(p => p.j === j.id)) continue;
-    if (Math.random() < (j.venda ? .45 : .008)) {
-      const quem = sorteia(Object.keys(S.clubes).filter(c => c !== S.meu && elenco(c).length < MAX_ELENCO));
-      S.propostas.push({ j:j.id, c:quem, v:Math.round(valor(j) * (j.venda ? rnd(.75, 1.1) : rnd(1.15, 1.6)) * 10) / 10, ate:S.rodada + 2 });
+    if (Math.random() < .008) {
+      const quem = comprador(j);
+      if (!quem) continue;
+      S.propostas.push({ j:j.id, c:quem, v:Math.round(valor(j) * rnd(1.15, 1.6) * 10) / 10, ate:S.rodada + 2 });
     }
   }
 }
@@ -525,10 +580,16 @@ function vende(p) {
   if (elenco(S.meu).length <= MIN_ELENCO) return 'Seu elenco já está no mínimo de ' + MIN_ELENCO + ' jogadores.';
   const j = S.jog[p.j];
   if (j.pos === 'GOL' && elenco(S.meu).filter(x => x.pos === 'GOL').length < 2) return 'Você ficaria sem goleiro.';
-  j.clube = p.c; j.venda = false; lanca('Venda de ' + j.n, p.v);
+  j.clube = p.c; lanca('Venda de ' + j.n, p.v);
   S.propostas = S.propostas.filter(x => x.j !== p.j);
   S.titulares = S.titulares.map(i => i === j.id ? null : i);
   return '';
+}
+
+// Venda na hora, pelo valor do jogador. Devolve o motivo se não puder
+function vendeAgora(id) {
+  const j = S.jog[id], c = j && j.clube === S.meu && comprador(j);
+  return c ? vende({ j:j.id, c, v:valor(j) }) : 'Nenhum clube tem vaga no elenco agora.';
 }
 
 // Preço pedido: titular importante custa mais caro
@@ -546,7 +607,7 @@ function oferta(id, v) {
   const deles = elenco(j.clube);
   if (deles.length <= MIN_ELENCO || deles.filter(x => x.pos === j.pos).length <= (j.pos === 'GOL' ? 1 : 4)) return { ok:false, txt:'O clube não tem reposição e não vende agora.' };
   if (v >= pedida(j) * rnd(.86, 1)) {
-    lanca('Compra de ' + j.n, -v); j.clube = S.meu; j.venda = false;
+    lanca('Compra de ' + j.n, -v); j.clube = S.meu;
     return { ok:true, txt:j.n + ' é seu! Já pode ser escalado.' };
   }
   S.recusas[id] = (S.recusas[id] || 0) + 1;
@@ -564,6 +625,7 @@ function ampliaEstadio() {
 function fechaCampanha() {
   const pos = posicao(S.meu), serie = S.clubes[S.meu].serie;
   if (pos === 1) { S.titulos.push({ ano:S.ano, serie }); passagemAtual().titulos.push(S.ano); }
+  if (cumpriuNaA()) S.tecnico.metas = (S.tecnico.metas || 0) + 1;
   lanca('Premiação: ' + pos + 'º lugar', (21 - pos) * PREMIO[serie]);
   S.conf = limita(S.conf + (S.meta - pos) * 2, 35, 85);
   S.campanhaFechada = true;
@@ -603,7 +665,7 @@ function assume(id) {
   const p = passagemAtual(); if (p.ano > S.ano && !(p.v + p.e + p.d)) S.tecnico.passagens.pop();
   S.meu = id; S.conf = 50; S.fim = fim ? 'temporada' : null; S.convites = []; S.espera = ESPERA_CONVITE; S.propostas = []; S.recusas = {}; S.extrato = [];
   S.meta = metaDe(id);
-  S.titulares = escalaAuto(id, S.formacao); S.salva = null;
+  S.titulares = escalaAuto(id, S.formacao); S.salva = null; S.reservas = null;
   S.tecnico.passagens.push(novaPassagem(id, fim ? S.ano + 1 : S.ano));
   adiantaCopa(); // o clube novo pode estar fora da copa
 }
@@ -716,7 +778,7 @@ function completaCopa(clubes) {
 // Durante a Copa o jogo troca de mundo: S.clubes, S.jog e o time do técnico passam a ser os das seleções, e os do
 // clube ficam guardados em S.mundial.outro. Assim a partida e a escalação funcionam iguais nos dois.
 // Os jogadores são cópias: cansaço, cartão e lesão da Copa não voltam para o clube
-const DO_MUNDO = ['clubes', 'jog', 'meu', 'titulares', 'formacao', 'estilo', 'salva', 'fim'];
+const DO_MUNDO = ['clubes', 'jog', 'meu', 'titulares', 'formacao', 'estilo', 'salva', 'reservas', 'fim'];
 const JOGOS_DO_GRUPO = [[[0, 1], [2, 3]], [[0, 2], [3, 1]], [[3, 0], [1, 2]]]; // quem pega quem em cada um dos 3 dias
 const MELHORES_TERCEIROS = 8;
 const FASES_COPA = ['16 avos de final', ...FASES];
@@ -732,7 +794,7 @@ function comecaMundial() {
   // Sorteio: 4 potes por força, e cada grupo recebe uma seleção de cada pote
   const ordem = Object.keys(clubes).sort((a, b) => forcaDaSelecao(b) - forcaDaSelecao(a)), potes = [0, 1, 2, 3].map(p => mistura(ordem.slice(p * 12, p * 12 + 12)));
   const grupos = Array.from({ length:12 }, (_, g) => potes.map(pote => pote[g]));
-  S.mundial = { ano:S.ano, jogos:[], fases:[], campeao:null, grupos, outro:{ clubes, jog, meu:S.selecao, titulares:[], formacao:'4-3-3', estilo:'eq', salva:null, fim:null } };
+  S.mundial = { ano:S.ano, jogos:[], fases:[], campeao:null, grupos, outro:{ clubes, jog, meu:S.selecao, titulares:[], formacao:'4-3-3', estilo:'eq', salva:null, reservas:null, fim:null } };
   trocaDeMundo();
   S.titulares = escalaAuto(S.meu, S.formacao);
 }
@@ -823,15 +885,16 @@ function esperadoNaCopa() {
   const lugar = Object.values(S.clubes).filter(s => s.base > S.clubes[S.meu].base).length;
   return lugar < 4 ? 4 : lugar < 8 ? 3 : lugar < 16 ? 2 : lugar < 32 ? 1 : 0;
 }
-// Clubes que chamam o técnico depois da Copa: foi além do esperado, os maiores; fez o esperado, os logo acima do clube dele
+// Clubes que chamam o técnico depois da Copa: foi além do esperado, os maiores; fez o esperado, os mesmos de clubesInteressados
 function clubesDepoisDaCopa(saldo) {
   if (saldo < 0) return [];
-  const caem = classificacao('A').slice(-SOBEM).map(t => t.id), maiores = daSerie('A').filter(id => id !== S.meu).sort((a, b) => forca(b) - forca(a)).slice(0, 5);
-  return mistura((saldo > 0 ? maiores : clubesInteressados()).filter(id => !caem.includes(id))).slice(0, MAX_CONVITES);
+  const caem = classificacao('A').slice(-SOBEM).map(t => t.id), fica = id => !caem.includes(id);
+  const maiores = daSerie('A').filter(id => id !== S.meu && fica(id)).sort((a, b) => forca(b) - forca(a)).slice(0, 5);
+  return mistura((saldo > 0 ? maiores : clubesInteressados().filter(fica))).slice(0, MAX_CONVITES);
 }
 // Acabou a Copa: o clube volta do jeito que estava. S.posCopa guarda a campanha enquanto o técnico decide o futuro
 function voltaAoClube() {
-  const foi = campanhaNaCopa(), saldo = foi === 6 ? 1 : foi - esperadoNaCopa(), copa = { ano:S.ano, selecao:S.clubes[S.meu].n, foi };
+  const foi = campanhaNaCopa(), saldo = foi === 6 ? 1 : foi - esperadoNaCopa(), copa = { ano:S.ano, selecao:S.clubes[S.meu].n, foi, boa:saldo >= 0 };
   S.copas = [...(S.copas || []), copa];
   trocaDeMundo(); S.mundial = null; S.selecao = null;
   S.convites = clubesDepoisDaCopa(saldo);
@@ -876,4 +939,4 @@ function bate(D, { batedor, bola = cantoSorteado(), pulo = cantoSorteado() } = {
 const placarDosPenaltis = (D, P) => [P.a, P.b].map(l => golsDe(D.lados.find(x => x.l === l)));
 function simulaPenaltis(P, D = novaDisputa(P)) { while (!acabouDisputa(D)) bate(D); return placarDosPenaltis(D, P); }
 
-if (typeof module !== 'undefined') module.exports = { novoJogo, novaPartida, minuto, fechaRodada, classificacao, escalaAuto, encaixa, salvaEscalacao, usaSalva, mudaFormacaoNoJogo, geraConvites, demiteTecnicos, completaCopa, copaAgora, partidasDaCopa, placarSomado, vaiAosPenaltis, fechaDiaDaCopa, cobranca, cantoSorteado, novaDisputa, bate, acabouDisputa, placarDosPenaltis, simulaPenaltis, idade, evolui, passaOAno, completaIdades, completaSelecoes, geraConvitesDaSelecao, aceitaSelecao, recusaSelecoes, elencoDaSelecao, convocados, tituloSemFesta, festeja, faseDoTime, setores,  comecaMundial, noMundial, partidasDoMundial, classificaGrupo, passaramDoGrupo, fechaDiaDoMundial, simulaDiaDoMundial, completaMundial, meuMataMata, campanhaNaCopa, esperadoNaCopa, voltaAoClube, decideDepoisDaCopa, trocaDeMundo, forcaDaSelecao, leJogador, recusaConvites, viraTemporada, elenco, posicao, valor, assume, numerosDaCarreira, podeComecar, estado:() => S, RODADAS };
+if (typeof module !== 'undefined') module.exports = { novoJogo, novaPartida, minuto, fechaRodada, classificacao, escalaAuto, encaixa, salvaEscalacao, usaEscalacao, timeSalvo, rendimento, mudaFormacaoNoJogo, geraConvites, demiteTecnicos, completaCopa, copaAgora, partidasDaCopa, placarSomado, vaiAosPenaltis, fechaDiaDaCopa, cobranca, cantoSorteado, novaDisputa, bate, acabouDisputa, placarDosPenaltis, simulaPenaltis, idade, evolui, passaOAno, completaIdades, completaSelecoes, geraConvitesDaSelecao, aceitaSelecao, recusaSelecoes, elencoDaSelecao, convocados, tituloSemFesta, festeja, faseDoTime, setores, reputacao, grandes, clubesInteressados, clubesDepoisDaCopa, vendeAgora, comecaMundial, noMundial, partidasDoMundial, classificaGrupo, passaramDoGrupo, fechaDiaDoMundial, simulaDiaDoMundial, completaMundial, meuMataMata, campanhaNaCopa, esperadoNaCopa, voltaAoClube, decideDepoisDaCopa, trocaDeMundo, forcaDaSelecao, leJogador, recusaConvites, viraTemporada, elenco, posicao, valor, assume, numerosDaCarreira, podeComecar, estado:() => S, RODADAS };

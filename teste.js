@@ -167,10 +167,10 @@ assert.ok(!CLUBES.filter(M.podeComecar).some(c => c.id === 'bot' || c.id === 'in
   S.titulares[10] = reserva; M.salvaEscalacao();
   const guardada = [...S.titulares];
   S.titulares = M.escalaAuto('crb', '4-4-2'); S.formacao = '4-4-2';
-  M.usaSalva();
+  M.usaEscalacao('titulares');
   assert.deepStrictEqual([S.formacao, S.titulares], ['4-3-3', guardada], 'a escalação salva volta igual');
-  S.jog[reserva].clube = 'fla'; M.usaSalva();
-  assert.strictEqual(S.titulares[10], null, 'quem saiu do clube deixa a vaga vazia');
+  S.jog[reserva].clube = 'fla'; M.usaEscalacao('titulares');
+  assert.ok(S.titulares[10] && S.titulares[10] !== reserva && S.jog[S.titulares[10]].clube === 'crb', 'quem saiu do clube dá lugar a outro do elenco');
   M.assume('cea');
   assert.strictEqual(S.salva, null, 'a escalação salva não vai para outro clube');
 
@@ -224,6 +224,69 @@ for (const [conf, fim] of [[25, null], [12, 'demitido']]) {
   assert.strictEqual(S.convites.length, 0, 'na reta final ninguém chama');
   M.novoJogo(CLUBES, 'fla'); const F = M.estado(); F.conf = 100; F.rodada = 10; delete F.espera; delete F.convites; M.geraConvites();
   assert.ok(F.convites.length === 3 && !F.convites.includes('fla'), 'o próprio clube nunca chama, nem num jogo salvo antigo');
+}
+
+// ---------- Titulares e reservas ----------
+{
+  M.novoJogo(CLUBES, 'fla'); const S = M.estado(), A = [...S.titulares], pos = id => S.jog[id].pos, unicos = () => S.titulares.every(Boolean) && new Set(S.titulares).size === 11;
+  assert.strictEqual(M.usaEscalacao('titulares'), false, 'sem titulares salvos, nada muda');
+  M.usaEscalacao('reservas');
+  assert.ok(unicos() && S.titulares.every((id, i) => !A.includes(id) && pos(id) === pos(A[i])), 'sem reservas salvas, o jogo monta um time sem nenhum titular');
+  M.usaEscalacao('titulares'); assert.deepStrictEqual(S.titulares, A, 'os titulares foram guardados e voltam');
+  // As duas salvas, cada uma com a sua formação
+  M.usaEscalacao('reservas'); S.formacao = '4-4-2'; S.titulares = M.encaixa(S.titulares, '4-4-2'); const B = [...S.titulares]; M.salvaEscalacao('reservas');
+  M.usaEscalacao('titulares'); assert.deepStrictEqual([S.formacao, S.titulares], ['4-3-3', A], 'titulares na formação deles');
+  M.usaEscalacao('reservas'); assert.deepStrictEqual([S.formacao, S.titulares], ['4-4-2', B], 'reservas na formação delas');
+  // Machucado sai só enquanto não pode jogar; vendido é trocado
+  S.jog[A[1]].les = 2; S.jog[A[5]].clube = 'pal'; M.usaEscalacao('titulares');
+  assert.ok(unicos() && S.titulares.every((id, i) => [1, 5].includes(i) ? id !== A[i] : id === A[i]), 'troca só quem não pode');
+  S.jog[A[1]].les = 0; M.usaEscalacao('titulares'); assert.strictEqual(S.titulares[1], A[1], 'curado, volta sozinho ao time salvo');
+  S.jog[B[2]].susp = 1; M.usaEscalacao('reservas'); assert.ok(unicos() && !A.includes(S.titulares[2]), 'nas reservas, quem entra também não é titular');
+  // Elenco curto: titular completa, mas sem ficar vaga vazia
+  M.elenco('fla').filter(j => !A.includes(j.id) && j.pos === 'GOL').forEach(j => { j.les = 3; }); M.usaEscalacao('reservas');
+  assert.ok(unicos() && S.titulares[0] === A[0], 'sem outro goleiro, o titular joga');
+  M.assume('vil'); assert.ok(!S.salva && !S.reservas, 'no clube novo começa do zero');
+  console.log('Titulares e reservas: certo.');
+}
+
+// ---------- Venda na hora ----------
+{
+  M.novoJogo(CLUBES, 'nau'); const S = M.estado(), time = () => M.elenco('nau'), j = time().find(x => x.pos === 'ATA'), caixa = S.clubes.nau.caixa, preco = M.valor(j);
+  S.titulares[10] = j.id; S.propostas = [{ j:j.id, c:'fla', v:9, ate:9 }];
+  assert.strictEqual(M.vendeAgora(j.id), '', 'vende na hora');
+  assert.ok(j.clube !== 'nau' && Math.abs(S.clubes.nau.caixa - caixa - preco) < 1e-9 && !S.titulares.includes(j.id) && !S.propostas.length, 'recebe o valor e o jogador sai do time');
+  assert.ok(M.vendeAgora(j.id) && Math.abs(S.clubes.nau.caixa - caixa - preco) < 1e-9, 'não vende o mesmo jogador duas vezes');
+  const gols = time().filter(x => x.pos === 'GOL'); gols.slice(1).forEach(g => M.vendeAgora(g.id));
+  assert.ok(M.vendeAgora(gols[0].id) && gols[0].clube === 'nau', 'não fica sem goleiro');
+  time().filter(x => x.pos !== 'GOL').forEach(x => M.vendeAgora(x.id)); assert.strictEqual(time().length, 18, 'para no elenco mínimo');
+  console.log('Venda na hora: certo.');
+}
+
+// ---------- Reputação do técnico ----------
+{
+  M.novoJogo(CLUBES, 'nau'); const S = M.estado(), nivel = () => M.reputacao().nivel, G = M.grandes(), temGrande = v => v.some(id => G.includes(id)), daA = v => v.length >= 3 && v.every(id => S.clubes[id].serie === 'A');
+  assert.strictEqual(nivel(), 1, 'na Série B começa como iniciante');
+  assert.deepStrictEqual([G.length, G.includes('int')], [9, false], 'o Inter é grande, mas começa na Série B');
+  S.clubes.int.serie = 'A'; assert.strictEqual(M.grandes().length, 10, 'subindo, ele conta'); S.clubes.int.serie = 'B';
+  for (const v of [M.clubesInteressados(), M.clubesDepoisDaCopa(1)]) assert.ok(daA(v) && temGrande(v), 'quem está na B é chamado só por clubes da A, e os grandes também chamam');
+  S.meu = 'mir'; assert.ok(S.clubes.mir.serie === 'A' && nivel() === 1, 'estar na Série A não basta');
+  assert.ok(daA(M.clubesInteressados()) && temGrande(M.clubesInteressados()), 'um pequeno da A também é visto pelos grandes');
+  S.tecnico.metas = 1; assert.strictEqual(nivel(), 2, 'cumprir a meta na A torna conhecido');
+  S.copas = [{ ano:2027, foi:2, boa:false }]; assert.strictEqual(nivel(), 2, 'só a Copa não consolida');
+  S.tecnico.passagens[0].grande = 18; assert.strictEqual(nivel(), 2, 'faltando um jogo no grande');
+  S.tecnico.passagens[0].grande = 19; assert.strictEqual(nivel(), 3, 'grande e Copa: consolidado');
+  S.titulos = [{ ano:2027, serie:'B' }]; S.copas.push({ ano:2028, foi:1, boa:true }); assert.strictEqual(nivel(), 3, 'boa Copa sem título grande não basta, e a Série B não conta');
+  for (const serie of ['A', 'L', 'M']) { S.titulos = [{ ano:2028, serie }]; assert.strictEqual(nivel(), 4, 'título grande e boa Copa: elite'); }
+  S.copas.pop(); assert.strictEqual(nivel(), 3, 'título sem boa Copa não basta');
+  S.copas = [{ ano:2027, foi:3 }]; assert.strictEqual(nivel(), 4, 'Copa salva sem a conta: quartas valem como boa');
+  S.meu = 'nau'; assert.strictEqual(nivel(), 4, 'a reputação não cai ao trocar de clube');
+  // Jogo salvo antigo: sem os campos novos
+  M.novoJogo(CLUBES, 'fla'); const V = M.estado(), p = V.tecnico.passagens[0]; delete p.grande; p.v = 20; V.copas = [{ ano:2027, foi:1 }];
+  assert.deepStrictEqual([M.reputacao().jogos, M.reputacao().nivel], [20, 3], 'jogo salvo antigo aproveita o que já foi feito');
+  // Jogando de verdade, os jogos no grande são contados
+  M.novoJogo(CLUBES, 'fla'); const F = M.estado(); for (let r = 0; r < 3; r++) { F.titulares = M.escalaAuto('fla', '4-3-3'); const ps = F.jogos[F.rodada].map(M.novaPartida); for (let i = 0; i < 90; i++) ps.forEach(M.minuto); M.fechaRodada(ps); }
+  assert.strictEqual(M.reputacao().jogos, 3, 'cada rodada num grande conta');
+  console.log('Reputação do técnico: certo.');
 }
 
 // ---------- Demissões nos outros clubes ----------
